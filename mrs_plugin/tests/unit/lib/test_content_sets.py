@@ -24,10 +24,65 @@
 import pytest
 import tempfile
 import mysqlsh
+import io
+import ssl
+import zipfile
+from pathlib import Path
 
 from lib.core import MrsDbSession
 from mrs_plugin import lib
 from ..helpers import ContentSetCT, get_default_content_set_init
+
+
+@pytest.mark.parametrize("failed_download", [None, "archive", "css"])
+def test_prepare_open_api_ui_verifies_downloads(
+    monkeypatch: pytest.MonkeyPatch,
+    tmp_path: Path,
+    failed_download: str | None,
+) -> None:
+    archive = io.BytesIO()
+    with zipfile.ZipFile(archive, "w") as zip_file:
+        for name, content in {
+            "index.html": "Swagger UI",
+            "index.css": "",
+            "swagger-ui.css": "",
+            "swagger-ui-bundle.js": "",
+            "swagger-initializer.js": 'url: "https://example.com"',
+        }.items():
+            zip_file.writestr(f"swagger-ui/dist/{name}", content)
+
+    contexts: list[ssl.SSLContext] = []
+    default_context_factory = ssl._create_default_https_context
+
+    def urlopen(url: str, *, context: ssl.SSLContext) -> io.BytesIO:
+        assert url.startswith("https://")
+        assert context.verify_mode == ssl.CERT_REQUIRED
+        assert context.check_hostname
+        assert context.cert_store_stats()["x509_ca"] > 0
+        contexts.append(context)
+        download = "archive" if url == lib.content_sets.OPENAPI_UI_URL else "css"
+        if download == failed_download:
+            raise ssl.SSLCertVerificationError("Certificate verification failed")
+        return io.BytesIO(
+            archive.getvalue() if download == "archive" else b"/* Dark CSS */"
+        )
+
+    monkeypatch.setattr(lib.content_sets, "urlopen", urlopen)
+    monkeypatch.setattr(lib.content_sets.tempfile, "gettempdir", lambda: str(tmp_path))
+    service = {"name": "Test service", "url_context_root": "/test"}
+
+    if failed_download is not None:
+        with pytest.raises(ssl.SSLCertVerificationError):
+            lib.content_sets.prepare_open_api_ui(service, "/openApiUi")
+    else:
+        output = Path(lib.content_sets.prepare_open_api_ui(service, "/openApiUi"))
+        assert "Test service - OpenAPI UI" in (output / "index.html").read_text()
+        assert "/test/open-api-catalog/" in (output / "swagger-initializer.js").read_text()
+        assert "/* Dark CSS */" in (output / "index.css").read_text()
+
+    assert len(contexts) == (1 if failed_download == "archive" else 2)
+    assert all(context is contexts[0] for context in contexts)
+    assert ssl._create_default_https_context is default_context_factory
 
 
 def test_add_content_set(phone_book, table_contents):

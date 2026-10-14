@@ -36,7 +36,7 @@ import ssl
 import shutil
 
 OPENAPI_UI_URL = (
-    "http://github.com/swagger-api/swagger-ui/archive/refs/tags/v5.17.14.zip"
+    "https://github.com/swagger-api/swagger-ui/archive/refs/tags/v5.17.14.zip"
 )
 OPENAPI_DARK_CSS_URL = (
     "https://github.com/Amoenus/SwaggerDark/releases/download/v1.0.0/SwaggerDark.css"
@@ -1940,15 +1940,19 @@ def update_file_content_via_regex(file_path, reg_ex, substitute):
 
 
 def prepare_open_api_ui(service, request_path, send_gui_message=None) -> str:
+    import certifi
+
+    context = ssl.create_default_context()
+    context.load_verify_locations(cafile=certifi.where())
+
     # Get tempdir
     temp_dir = tempfile.gettempdir()
 
     # Download SwaggerUI
     if send_gui_message is not None:
         send_gui_message("info", "Downloading OpenAPI UI package ...")
-    ssl._create_default_https_context = ssl._create_unverified_context
     swagger_ui_zip_path = os.path.join(temp_dir, "swagger-ui.zip")
-    with urlopen(OPENAPI_UI_URL) as zip_web_file:
+    with urlopen(OPENAPI_UI_URL, context=context) as zip_web_file:
         with open(swagger_ui_zip_path, "wb") as zip_disk_file:
             zip_disk_file.write(zip_web_file.read())
 
@@ -1956,7 +1960,7 @@ def prepare_open_api_ui(service, request_path, send_gui_message=None) -> str:
     if send_gui_message is not None:
         send_gui_message("info", "Downloading dark CSS file ...")
     swagger_ui_dark_css_path = os.path.join(temp_dir, "swagger-ui-dark.css")
-    with urlopen(OPENAPI_DARK_CSS_URL) as dark_css_web_file:
+    with urlopen(OPENAPI_DARK_CSS_URL, context=context) as dark_css_web_file:
         with open(swagger_ui_dark_css_path, "wb") as dark_css_disk_file:
             dark_css_disk_file.write(dark_css_web_file.read())
 
