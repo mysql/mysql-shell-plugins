@@ -1,6 +1,6 @@
 {
     "name": "mysql-shell-gui",
-    "version": "26.10.0",
+    "version": "26.10.0.1",
     "publisher": "Oracle",
     "type": "module",
     "scripts": {

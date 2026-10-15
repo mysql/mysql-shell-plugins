@@ -26,7 +26,7 @@ import msm_plugin.lib.management as schema_management
 import mysqlsh
 
 # Define plugin version
-VERSION = "26.10.0"
+VERSION = "26.10.0.1"
 
 DB_VERSION = [4, 1, 5]
 REQUIRED_ROUTER_VERSION = [8, 1, 0]
@@ -304,9 +304,7 @@ def ignore_version_upgrade(session):
 
 def get_available_metadata_versions(session):
     return schema_management.get_released_versions(
-        schema_project_path=lib.core.script_path(
-            "db_schema", "mrs.msm.project"
-        )
+        schema_project_path=lib.core.script_path("db_schema", "mrs.msm.project")
     )
 
 
