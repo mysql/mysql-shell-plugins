@@ -44,6 +44,15 @@ const {
     copyFiles,
     getFileMatchers,
 } = require("../../node_modules/app-builder-lib/out/fileMatcher.js");
+const { Packager } = require("../../node_modules/app-builder-lib/out/packager.js");
+const { AppInfo } = require("../../node_modules/app-builder-lib/out/appInfo.js");
+const { default: MsiTarget } = require("../../node_modules/app-builder-lib/out/targets/MsiTarget.js");
+const {
+    getEffectiveOptions,
+} = require("../../node_modules/app-builder-lib/out/options/CommonWindowsInstallerConfiguration.js");
+const { resolveFunction } = require("../../node_modules/app-builder-lib/out/util/resolve.js");
+const { Arch } = require("../../node_modules/builder-util");
+const { DOMParser, XMLSerializer } = require("../../node_modules/@xmldom/xmldom");
 
 const {
     buildAppManifest,
@@ -653,6 +662,7 @@ for (const packageNameSuffix of ["", "-commercial"]) {
         assert.equal(config.msi.perMachine, false);
         assert.equal(config.msi.menuCategory, "MySQL");
         assert.equal(config.msi.upgradeCode, packageMetadata.desktopMsiUpgradeCode);
+        assert.equal(config.msiProjectCreated, resolve(__dirname, "../../scripts/msi_project_created.cjs"));
     });
 }
 
@@ -665,6 +675,100 @@ test("non-Windows config has no MSI settings", () => {
     ));
 
     assert.equal(config.msi, undefined);
+    assert.equal(config.msiProjectCreated, undefined);
+});
+
+test("MSI ProductVersion combines patch and update numbers without changing release metadata", async (context) => {
+    const root = mkdtempSync(join(tmpdir(), "desktop-msi-version-"));
+    context.after(() => {
+        rmSync(root, { recursive: true, force: true });
+    });
+    const cases = [
+        ["9.7.2", "9.7.200"],
+        ["9.7.2.0", "9.7.200"],
+        ["9.7.2.1", "9.7.201"],
+        ["9.7.2.99", "9.7.299"],
+        ["9.7.3", "9.7.300"],
+        ["26.10.0.1", "26.10.1"],
+        ["9.7.2-rc.1", "9.7.200"],
+        ["9.7.2+build.1", "9.7.200"],
+        ["255.255.655.35", "255.255.65535"],
+    ];
+
+    for (const suffix of ["", "-commercial"]) {
+        const config = JSON.parse(buildElectronBuilderConfig(
+            "win32-x64",
+            root,
+            { artifacts: true, zip: false, packageNameSuffix: suffix },
+            `mysql-workbench${suffix}`,
+        ));
+        assert.equal(config.msiProjectCreated, resolve(__dirname, "../../scripts/msi_project_created.cjs"));
+        const hook = await resolveFunction("commonjs", config.msiProjectCreated, "msiProjectCreated",
+            resolve(__dirname, "../.."));
+        const artifactName = config.artifactName;
+
+        for (const [version, expected] of cases) {
+            const appInfo = new AppInfo({
+                metadata: { ...JSON.parse(buildAppManifest(`mysql-workbench${suffix}`, suffix)), version },
+                config: { ...config, buildNumber: "777" },
+            });
+            const packager = {
+                appInfo,
+                config,
+                platformSpecificBuildOptions: config.win,
+                fileAssociations: [],
+                getIconPath: async () => null,
+            };
+            const target = new MsiTarget(packager, root);
+            const projectFile = join(root, "project.wxs");
+            const appFolder = join(root, "app");
+            mkdirSync(appFolder, { recursive: true });
+            writeFileSync(join(appFolder, `${appInfo.productFilename}.exe`), "fixture");
+            const original = await target.writeManifest(appFolder, Arch.x64, getEffectiveOptions(target.options, packager));
+            writeFileSync(projectFile, original);
+
+            await hook(projectFile, version);
+
+            const document = new DOMParser().parseFromString(readFileSync(projectFile, "utf8"), "application/xml");
+            const product = document.getElementsByTagName("Product")[0];
+            assert.equal(product.getAttribute("Version"), expected, version);
+            const originalDocument = new DOMParser().parseFromString(original, "application/xml");
+            product.setAttribute("Version", originalDocument.getElementsByTagName("Product")[0].getAttribute("Version"));
+            const serializer = new XMLSerializer();
+            assert.equal(serializer.serializeToString(document), serializer.serializeToString(originalDocument));
+            assert.equal(appInfo.version, version);
+            assert.equal(config.extraMetadata.version, packageMetadata.version);
+            assert.equal(config.artifactName, artifactName);
+        }
+    }
+});
+
+test("MSI version hook rejects invalid input without modifying the project", () => {
+    const root = mkdtempSync(join(tmpdir(), "desktop-msi-invalid-"));
+    const projectFile = join(root, "project.wxs");
+    const original = '<Wix><Product Version="9.7.2.777"/></Wix>';
+
+    try {
+        const config = JSON.parse(buildElectronBuilderConfig(
+            "win32-x64", root, { artifacts: true, packageNameSuffix: "" }, "mysql-workbench",
+        ));
+        assert.ok(config.msiProjectCreated);
+        const hook = require(config.msiProjectCreated);
+        writeFileSync(projectFile, original);
+
+        for (const version of ["", "9.7", "9.7.2.1.3", "256.7.2", "9.256.2", "9.7.656"]) {
+            assert.throws(() => hook(projectFile, version), /version/i, version);
+            assert.equal(readFileSync(projectFile, "utf8"), original);
+        }
+
+        for (const xml of ["<Wix/>", "<Wix><Product/><Product/></Wix>", "<Wix><Product/></Wix>"]) {
+            writeFileSync(projectFile, xml);
+            assert.throws(() => hook(projectFile, "9.7.2.1"), /Product/);
+            assert.equal(readFileSync(projectFile, "utf8"), xml);
+        }
+    } finally {
+        rmSync(root, { recursive: true, force: true });
+    }
 });
 
 for (const packageOption of ["--zip", "--artifacts"]) {
@@ -890,6 +994,46 @@ test("commercial app manifest keeps the base version and commercial desktop suff
 
     assert.equal(manifest.version, packageMetadata.version);
     assert.equal(manifest.desktopPackageSuffix, "-commercial");
+});
+
+test("Electron Builder accepts four-part releases and retains their complete version", async (context) => {
+    const root = mkdtempSync(join(tmpdir(), "desktop-package-version-"));
+    context.after(() => {
+        rmSync(root, { recursive: true, force: true });
+    });
+    const script = readFileSync(resolve(__dirname, "../../scripts/package_desktop.ts"));
+
+    for (const version of ["26.10.0", "26.10.0.1"]) {
+        const electronFolder = join(root, version);
+        const scriptPath = join(electronFolder, "scripts", "package_desktop.ts");
+        mkdirSync(dirname(scriptPath), { recursive: true });
+        writeFileSync(scriptPath, script);
+        writeFileSync(join(electronFolder, "package.json"), JSON.stringify({ ...packageMetadata, version }));
+        const packaging = require(scriptPath);
+
+        for (const suffix of ["", "-commercial"]) {
+            const packageName = `mysql-workbench${suffix}`;
+            const appFolder = join(electronFolder, packageName);
+            mkdirSync(appFolder);
+            const manifest = packaging.buildAppManifest(packageName, suffix, true);
+            writeFileSync(join(appFolder, "package.json"), manifest);
+            const config = JSON.parse(packaging.buildElectronBuilderConfig(
+                "linux-x64",
+                join(electronFolder, "output"),
+                { zip: true, packageNameSuffix: suffix },
+                packageName,
+            ));
+            const packager = new Packager({ projectDir: appFolder, config });
+
+            await packager.validateConfig();
+
+            assert.equal(JSON.parse(manifest).version, "26.10.0");
+            assert.equal(packager.metadata.version, version);
+            assert.equal(packager.metadata.desktopPackageSuffix, suffix);
+            assert.equal(config.artifactName, `${packageName}-${version}-linux-x64.\${ext}`);
+            assert.equal(JSON.parse(packaging.buildAppManifest(packageName, suffix)).version, version);
+        }
+    }
 });
 
 test("unknown suffix is rejected", () => {

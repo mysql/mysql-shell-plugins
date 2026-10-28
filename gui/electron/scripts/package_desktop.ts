@@ -158,6 +158,7 @@ const desktopIconIcns = join(electronImagesFolder, "app-icon.icns");
 const desktopIconIco = join(electronImagesFolder, "app-icon.ico");
 const desktopIconPng = join(electronImagesFolder, "app-icon.png");
 const windowsSignHook = join(__dirname, "windows_sign.cjs");
+const msiProjectCreatedHook = join(__dirname, "msi_project_created.cjs");
 const resolveElectronBuilderInvocation = (projectFolder, args) => {
     return {
         command: process.execPath,
@@ -568,11 +569,13 @@ const finalizeShellBundle = (shellFolder, shouldCompile, compiler = compilePytho
     }
 };
 
-const buildAppManifest = (packageName, packageNameSuffix) => {
+const buildAppManifest = (packageName, packageNameSuffix, forElectronBuilder = false) => {
     return JSON.stringify({
         name: packageName,
         productName: desktopProductName,
-        version: desktopPackageVersion,
+        version: forElectronBuilder
+            ? desktopPackageVersion.replace(/^(\d+\.\d+\.\d+)\.\d+$/, "$1")
+            : desktopPackageVersion,
         desktopPackageSuffix: packageNameSuffix,
         description: packageJson.description,
         author: desktopPackageAuthor,
@@ -724,6 +727,7 @@ const buildElectronBuilderConfig = (target, outputFolder, packageOptions, packag
         appId: desktopBundleIdentifier,
         productName: desktopProductName,
         executableName: getDesktopExecutableName(target),
+        extraMetadata: { version: desktopPackageVersion },
         copyright: "Copyright (c) 2026, Oracle and/or its affiliates.",
         electronVersion: packageJson.dependencies.electron,
         asar: false,
@@ -772,6 +776,7 @@ const buildElectronBuilderConfig = (target, outputFolder, packageOptions, packag
                 }
                 : undefined,
         },
+        msiProjectCreated: target.startsWith("win32") ? msiProjectCreatedHook : undefined,
         msi: target.startsWith("win32")
             ? {
                 // Keep both false to let users choose per-user or per-machine installation.
@@ -1041,7 +1046,8 @@ const installAppPayload = (
         }
     }
 
-    writeFileSync(join(appFolder, "package.json"), buildAppManifest(packageName, packageNameSuffix));
+    // Only full builds pass the staging manifest through Electron Builder.
+    writeFileSync(join(appFolder, "package.json"), buildAppManifest(packageName, packageNameSuffix, includeShellBundle));
     cpSync(electronSourceFolder, join(appFolder, "src"), { recursive: true, force: true });
     ensureDirectory(join(appFolder, "frontend"));
     cpSync(buildFolder, join(appFolder, "frontend", "build"), { recursive: true, force: true });
