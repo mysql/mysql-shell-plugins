@@ -35,8 +35,10 @@ def get_backend_information():
        dict: information about backend
     """
 
+    version = mysqlsh.globals.shell.version
+
     try:
-        version = mysqlsh.globals.shell.version
+        version = getattr(mysqlsh.globals.shell, "version_with_update", version)
         info = parse_shell_version(version)
     except Exception as e:
         return Response.error(str(e) + "\nMysql Shell version: %s" % version)
@@ -44,19 +46,22 @@ def get_backend_information():
     return info
 
 
-def parse_shell_version(version):
+def parse_shell_version(version: str) -> dict[str, str]:
     m = re.match(
-        r"Ver (\d+\.\d+\.\d+)(-.+)? for (.+) on (.+) - for MySQL (\d+\.\d+\.\d+)(-.+)? \((.+)\)",
+        r"Ver (\d+\.\d+\.\d+(?:\.\d+)?)(-.+)? for (.+) on (.+)"
+        r" - for MySQL (\d+\.\d+\.\d+(?:\.\d+)?)(-.+)? \((.+)\)",
         version,
     )
+
     if not m:
         raise Exception("Version does not match regexp pattern.")
+
     info = {}
-    info["major"], info["minor"], info["patch"] = m.group(1).split(".")
+    info["major"], info["minor"], info["patch"], info["update"] = (m.group(1).split(".") + ["0"])[:4]
     info["platform"] = m.group(3)
     info["architecture"] = m.group(4)
-    info["server_major"], info["server_minor"], info["server_patch"] = m.group(5).split(
-        "."
-    )
+    (
+        info["server_major"], info["server_minor"], info["server_patch"], info["server_update"]
+    ) = (m.group(5).split(".") + ["0"])[:4]
     info["server_distribution"] = m.group(7)
     return info

@@ -125,11 +125,13 @@ export interface IBackendInformation {
     major: number;
     minor: number;
     patch: number;
+    update: number;
     platform: string;
     serverDistribution: string;
     serverMajor: number;
     serverMinor: number;
     serverPatch: number;
+    serverUpdate: number;
 }
 
 export interface IFolderPath {

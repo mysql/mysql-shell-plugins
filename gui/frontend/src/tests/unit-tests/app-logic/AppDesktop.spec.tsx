@@ -23,7 +23,7 @@
  * 51 Franklin St, Fifth Floor, Boston, MA 02110-1301 USA
  */
 
-import { afterEach, describe, expect, it, vi } from "vitest";
+import { afterEach, beforeEach, describe, expect, it, vi } from "vitest";
 
 import { createRef } from "preact";
 import { render } from "@testing-library/preact";
@@ -34,26 +34,41 @@ import { ShellInterface } from "../../../supplement/ShellInterface/ShellInterfac
 import type { IBackendInformation } from "../../../supplement/ShellInterface/index.js";
 import { webSession } from "../../../supplement/WebSession.js";
 
-const backendInformation = (major = 8, minor = 1, patch = 0): IBackendInformation => {
+const backendInformation = (major = 26, minor = 10, patch = 0, update = 1): IBackendInformation => {
     return {
         architecture: "x64",
         major,
         minor,
         patch,
+        update,
         platform: "test",
         serverDistribution: "test",
         serverMajor: 8,
         serverMinor: 4,
         serverPatch: 0,
+        serverUpdate: 0,
     };
 };
 
 describe("Application desktop bootstrap", () => {
+    const fullVersionCheck = Object.getOwnPropertyDescriptor(App, "requireFullShellVersion");
+
+    beforeEach(() => {
+        vi.stubGlobal("MSG_VERSION_NUMBER", "26.10.0.1");
+    });
+
     afterEach(() => {
         Reflect.deleteProperty(window, "electronHost");
         Reflect.deleteProperty(window, "electronDesktopBackend");
         webSession.clearSessionData();
         vi.restoreAllMocks();
+        vi.unstubAllGlobals();
+
+        if (fullVersionCheck) {
+            Object.defineProperty(App, "requireFullShellVersion", fullVersionCheck);
+        } else {
+            Reflect.deleteProperty(App, "requireFullShellVersion");
+        }
     });
 
     it("shows the loading state instead of the multi-user login page in Electron desktop mode", () => {
@@ -158,7 +173,56 @@ describe("Application desktop bootstrap", () => {
         unmount();
     });
 
-    it("keeps the desktop bootstrap locked when the shell version is unsupported", async () => {
+    it.each([
+        {
+            fullVersion: true, workbench: "26.10.0.1", shell: [26, 10, 0, 0], accepted: false,
+            requiredVersion: "26.10.0.1",
+        },
+        { fullVersion: true, workbench: "26.10.0.1", shell: [26, 10, 0, 1], accepted: true },
+        { fullVersion: true, workbench: "26.10.0.1", shell: [26, 10, 0, 2], accepted: true },
+        {
+            fullVersion: true, workbench: "26.10.0.2", shell: [26, 10, 0, 1], accepted: false,
+            requiredVersion: "26.10.0.2",
+        },
+        {
+            fullVersion: true, workbench: "26.10.1", shell: [26, 10, 0, 99], accepted: false,
+            requiredVersion: "26.10.1",
+        },
+        {
+            fullVersion: true, workbench: "26.10.1.0", shell: [26, 10, 0, 99], accepted: false,
+            requiredVersion: "26.10.1",
+        },
+        { fullVersion: true, workbench: "26.10.0.1", shell: [26, 10, 1, 0], accepted: true },
+        {
+            fullVersion: true, workbench: "26.10.0.1", shell: [26, 9, 99, 99], accepted: false,
+            requiredVersion: "26.10.0.1",
+        },
+        { fullVersion: true, workbench: "26.10.0.1", shell: [26, 11, 0, 0], accepted: true },
+        {
+            fullVersion: true, workbench: "26.10.0.1", shell: [25, 12, 99, 99], accepted: false,
+            requiredVersion: "26.10.0.1",
+        },
+        { fullVersion: true, workbench: "26.10.0.1", shell: [27, 1, 0, 0], accepted: true },
+        { fullVersion: true, workbench: "26.10.0", shell: [26, 10, 0, 0], accepted: true },
+        { fullVersion: true, workbench: "26.10.0.0", shell: [26, 10, 0, 0], accepted: true },
+        { fullVersion: false, workbench: "27.1.2", shell: [27, 1, 0, 0], accepted: true },
+        { fullVersion: false, workbench: "27.1.0.2", shell: [27, 1, 0, 1], accepted: true },
+        { fullVersion: false, workbench: "27.1.2.1", shell: [27, 1, 0, 0], accepted: true },
+        {
+            fullVersion: false, workbench: "27.1.2", shell: [26, 10, 99, 99], accepted: false,
+            requiredVersion: "27.1.0",
+        },
+        {
+            fullVersion: false, workbench: "27.1.2", shell: [27, 0, 99, 99], accepted: false,
+            requiredVersion: "27.1.0",
+        },
+        { fullVersion: false, workbench: "27.1.2", shell: [27, 2, 0, 0], accepted: true },
+        { fullVersion: false, workbench: "27.1.2", shell: [28, 1, 0, 0], accepted: true },
+    ])("checks Shell $shell against Workbench $workbench (full version: $fullVersion)", async ({
+        fullVersion, workbench, shell, accepted, requiredVersion,
+    }) => {
+        Reflect.set(App, "requireFullShellVersion", fullVersion);
+        vi.stubGlobal("MSG_VERSION_NUMBER", workbench);
         Object.defineProperty(window, "electronDesktopBackend", {
             configurable: true,
             value: {
@@ -183,7 +247,7 @@ describe("Application desktop bootstrap", () => {
             },
         });
         vi.spyOn(ShellInterface.core, "backendInformation", "get")
-            .mockReturnValue(Promise.resolve(backendInformation(8, 0, 0)));
+            .mockReturnValue(Promise.resolve(backendInformation(...shell)));
 
         const appRef = createRef<App>();
         const { unmount } = render(<App ref={appRef} />);
@@ -205,8 +269,75 @@ describe("Application desktop bootstrap", () => {
         });
         await Promise.resolve();
 
+        expect(appRef.current?.state.loginInProgress).toBe(!accepted);
+
+        if (accepted) {
+            expect(showErrorMessage).not.toHaveBeenCalled();
+        } else {
+            const shellVersion = shell.slice(0, shell[3] === 0 ? 3 : 4).join(".");
+            expect(showErrorMessage).toHaveBeenCalledWith(
+                `The connected shell has an unsupported version: ${shellVersion}. `
+                    + `MySQL Workbench requires MySQL Shell ${requiredVersion} or newer.`, {},
+            );
+        }
+
+        unmount();
+    });
+
+    it("applies the Workbench series requirement after normal authentication", async () => {
+        vi.spyOn(ShellInterface.core, "backendInformation", "get")
+            .mockResolvedValue(backendInformation(26, 9, 99, 99));
+        const appRef = createRef<App>();
+        const { unmount } = render(<App ref={appRef} />);
+        const showErrorMessage = vi.spyOn(appRef.current!, "showErrorMessage");
+
+        const accepted = await requisitions.execute("userAuthenticated", {
+            id: 1, userId: 7, name: "Default", description: "", options: {},
+        });
+
+        expect(accepted).toBe(false);
         expect(appRef.current?.state.loginInProgress).toBe(true);
-        expect(showErrorMessage).toHaveBeenCalledWith("The connected shell has an unsupported version: 8.0.0", {});
+        expect(showErrorMessage).toHaveBeenCalledWith(
+            "The connected shell has an unsupported version: 26.9.99.99. "
+                + "MySQL Workbench requires MySQL Shell 26.10.0 or newer.", {},
+        );
+
+        unmount();
+    });
+
+    it("accepts an older patch in the Workbench series by default", async () => {
+        vi.stubGlobal("MSG_VERSION_NUMBER", "27.1.2.1");
+        vi.spyOn(ShellInterface.core, "backendInformation", "get")
+            .mockResolvedValue(backendInformation(27, 1, 0, 0));
+        const appRef = createRef<App>();
+        const { unmount } = render(<App ref={appRef} />);
+        const showErrorMessage = vi.spyOn(appRef.current!, "showErrorMessage");
+
+        const accepted = await requisitions.execute("userAuthenticated", {
+            id: 1, userId: 7, name: "Default", description: "", options: {},
+        });
+
+        expect(accepted).toBe(true);
+        expect(appRef.current?.state.loginInProgress).toBe(false);
+        expect(showErrorMessage).not.toHaveBeenCalled();
+
+        unmount();
+    });
+
+    it("rejects authentication if the Workbench version is unavailable", async () => {
+        vi.stubGlobal("MSG_VERSION_NUMBER", undefined);
+        vi.spyOn(ShellInterface.core, "backendInformation", "get").mockResolvedValue(backendInformation());
+        const appRef = createRef<App>();
+        const { unmount } = render(<App ref={appRef} />);
+        const showErrorMessage = vi.spyOn(appRef.current!, "showErrorMessage");
+
+        const accepted = await requisitions.execute("userAuthenticated", {
+            id: 1, userId: 7, name: "Default", description: "", options: {},
+        });
+
+        expect(accepted).toBe(false);
+        expect(appRef.current?.state.loginInProgress).toBe(true);
+        expect(showErrorMessage).toHaveBeenCalledWith("Could not determine the MySQL Workbench version.", {});
 
         unmount();
     });

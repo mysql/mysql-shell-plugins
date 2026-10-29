@@ -1062,11 +1062,13 @@ export interface IShellBackendInformation {
     major: string;
     minor: string;
     patch: string;
+    update: string;
     platform: string;
     serverDistribution: string;
     serverMajor: string;
     serverMinor: string;
     serverPatch: string;
+    serverUpdate: string;
 }
 
 export interface IOpenConnectionData {

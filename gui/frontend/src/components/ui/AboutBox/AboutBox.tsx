@@ -122,7 +122,8 @@ export class AboutBox extends ComponentBase<IAboutBoxProperties, IAboutBoxState>
 
                 <GridCell key="cell7" className="left title shellBuildInfo">Powered by MySQL Shell:</GridCell>,
                 <GridCell key="cell8" className="right shellBuildInfo">
-                    {`${data.major}.${data.minor}.${data.patch}`}
+                    {`${data.major}.${data.minor}.${data.patch}`
+                        + (data.update > 0 ? `.${data.update}` : "")}
                 </GridCell>,
 
                 <GridCell key="cell9" className="left title shellBuildInfo">Platform/Architecture:</GridCell>,
@@ -133,7 +134,8 @@ export class AboutBox extends ComponentBase<IAboutBoxProperties, IAboutBoxState>
 
                 <GridCell key="cell15" className="left title shellBuildInfo">libmysqlclient:</GridCell>,
                 <GridCell key="cell16" className="right shellBuildInfo">
-                    {`${data.serverMajor}.${data.serverMinor}.${data.serverPatch}`}
+                    {`${data.serverMajor}.${data.serverMinor}.${data.serverPatch}`
+                        + (data.serverUpdate > 0 ? `.${data.serverUpdate}` : "")}
                 </GridCell>
             );
         }
@@ -241,10 +243,12 @@ export class AboutBox extends ComponentBase<IAboutBoxProperties, IAboutBoxState>
             `Build: ${globalThis.MSG_BUILD_NUMBER ?? "unknown"}`,
             ...(electronVersion ? [`Electron Version: ${electronVersion}`] : []),
             ...(data ? [
-                `MySQL Shell Version: ${data.major}.${data.minor}.${data.patch}`,
+                `MySQL Shell Version: ${data.major}.${data.minor}.${data.patch}`
+                    + (data.update > 0 ? `.${data.update}` : ""),
                 `Platform/Architecture: ${data.platform}/${data.architecture}`,
                 `MySQL Distribution: ${data.serverDistribution}`,
-                `libmysqlclient: ${data.serverMajor}.${data.serverMinor}.${data.serverPatch}`,
+                `libmysqlclient: ${data.serverMajor}.${data.serverMinor}.${data.serverPatch}`
+                    + (data.serverUpdate > 0 ? `.${data.serverUpdate}` : ""),
             ] : []),
         ];
 

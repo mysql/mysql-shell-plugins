@@ -27,12 +27,6 @@
 
 /* eslint-disable @typescript-eslint/naming-convention */
 
-/** This is the preferred MySQL shell version for the app and associated tests. */
-export const preferredShellVersion = [8, 2, 0];
-
-/** This is the minimum MySQL shell version this app needs to work properly. */
-export const minimumShellVersion = [8, 1];
-
 // Types used in different places in the application (modules, parser, scripting etc.).
 
 export type IDictionary = Record<string, unknown>;

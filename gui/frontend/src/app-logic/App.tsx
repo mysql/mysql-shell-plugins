@@ -55,7 +55,7 @@ import { ApplicationDB } from "./ApplicationDB.js";
 import { DialogHost } from "./DialogHost.js";
 import { ErrorBoundary } from "./ErrorBoundary.js";
 import {
-    DialogResponseClosure, DialogType, minimumShellVersion, type IDialogRequest,
+    DialogResponseClosure, DialogType, type IDialogRequest,
     type IServicePasswordRequest,
 } from "./general-types.js";
 import { LazyAppRouter, LoadingIndicator, StartupConnectionPlaceholder } from "./LazyAppRouter.js";
@@ -73,6 +73,7 @@ interface IAppState extends IComponentState {
 export class App extends Component<{}, IAppState> {
 
     private static readonly desktopLocalUserName = "LocalAdministrator";
+    private static requireFullShellVersion = false;
 
     private passwordDialogRef = createRef<PasswordDialog>();
 
@@ -415,10 +416,31 @@ export class App extends Component<{}, IAppState> {
     }
 
     private async validateShellVersion(): Promise<boolean> {
-        const info = await ShellInterface.core.backendInformation ?? { major: 0, minor: 0, patch: 0 };
-        if (!versionMatchesExpected([info.major, info.minor, info.patch], minimumShellVersion)) {
-            void ui.showErrorMessage(`The connected shell has an unsupported version: ` +
-                `${info.major}.${info.minor}.${info.patch}`, {});
+        const workbenchVersion = globalThis.MSG_VERSION_NUMBER;
+
+        if (!workbenchVersion) {
+            void ui.showErrorMessage("Could not determine the MySQL Workbench version.", {});
+
+            return false;
+        }
+
+        const expected = workbenchVersion.split(".").map((part) => {
+            return Number(part);
+        });
+
+        if (!App.requireFullShellVersion) {
+            expected[2] = 0;
+            expected[3] = 0;
+        }
+
+        const info = await ShellInterface.core.backendInformation ?? { major: 0, minor: 0, patch: 0, update: 0 };
+        const shellVersion = [info.major, info.minor, info.patch, info.update];
+
+        if (!versionMatchesExpected(shellVersion, expected)) {
+            const version = shellVersion.slice(0, info.update === 0 ? 3 : 4).join(".");
+            const requiredVersion = expected.slice(0, expected[3] === 0 ? 3 : 4).join(".");
+            void ui.showErrorMessage(`The connected shell has an unsupported version: ${version}. `
+                + `MySQL Workbench requires MySQL Shell ${requiredVersion} or newer.`, {});
 
             return false;
         }

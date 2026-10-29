@@ -57,11 +57,13 @@ export class ShellInterfaceCore {
                 major: filterInt(response.result.major),
                 minor: filterInt(response.result.minor),
                 patch: filterInt(response.result.patch),
+                update: filterInt(response.result.update),
                 platform: response.result.platform,
                 serverDistribution: response.result.serverDistribution,
                 serverMajor: filterInt(response.result.serverMajor),
                 serverMinor: filterInt(response.result.serverMinor),
                 serverPatch: filterInt(response.result.serverPatch),
+                serverUpdate: filterInt(response.result.serverUpdate),
             };
         })();
     }

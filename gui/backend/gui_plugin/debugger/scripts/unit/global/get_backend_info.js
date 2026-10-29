@@ -15,11 +15,13 @@ ws.validateLastResponse({
         "major": ws.matchRegexp("\\d+"),
         "minor": ws.matchRegexp("\\d+"),
         "patch": ws.matchRegexp("\\d+"),
+        "update": ws.matchRegexp("\\d+"),
         "platform": ws.ignore,
         "architecture": ws.ignore,
         "server_major": ws.matchRegexp("\\d+"),
         "server_minor": ws.matchRegexp("\\d+"),
         "server_patch": ws.matchRegexp("\\d+"),
+        "server_update": ws.matchRegexp("\\d+"),
         "server_distribution": ws.ignore
     }
 })

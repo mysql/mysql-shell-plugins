@@ -1,5 +1,5 @@
 /*
- * Copyright (c) 2022, 2025, Oracle and/or its affiliates.
+ * Copyright (c) 2022, 2026, Oracle and/or its affiliates.
  *
  * This program is free software; you can redistribute it and/or modify
  * it under the terms of the GNU General Public License, version 2.0,
@@ -32,29 +32,12 @@ import { afterAll, beforeAll, describe, expect, it, vi } from "vitest";
 
 import { ResponseError } from "../../../../communication/ResponseError.js";
 
-import { preferredShellVersion } from "../../../../app-logic/general-types.js";
 import { ShellInterface } from "../../../../supplement/ShellInterface/ShellInterface.js";
 import { ShellInterfaceCore } from "../../../../supplement/ShellInterface/ShellInterfaceCore.js";
-import { convertErrorToString, versionMatchesExpected } from "../../../../utilities/helpers.js";
-import { mockClassGetters, mockClassMethods } from "../../test-helpers.js";
+import { convertErrorToString } from "../../../../utilities/helpers.js";
+import { mockClassMethods } from "../../test-helpers.js";
 
 let currentLogLevel = "DEBUG3"; // Default log level for the shell.
-
-mockClassGetters(ShellInterfaceCore, {
-    backendInformation: () => {
-        return Promise.resolve({
-            architecture: os.platform() === "win32" ? "x86_64" : "Win64",
-            major: 9,
-            minor: 0,
-            patch: 1,
-            platform: os.platform(),
-            serverDistribution: "Test Distribution",
-            serverMajor: 9,
-            serverMinor: 0,
-            serverPatch: 10
-        });
-    },
-});
 
 mockClassMethods(ShellInterfaceCore, {
     getLogLevel: () => {
@@ -135,16 +118,6 @@ describe("ShellInterfaceCore Tests", () => {
 
     afterAll(() => {
         vi.resetAllMocks();
-    });
-
-    it("Backend information", async () => {
-        const info = await core.backendInformation;
-        expect(info).toBeDefined();
-
-        if (info) {
-            expect(info.architecture === "Win64" || info.architecture === "x86_64").toBeTruthy();
-            expect(versionMatchesExpected([info.major, info.minor, 0], preferredShellVersion)).toBeTruthy();
-        }
     });
 
     it("Log levels", async () => {
