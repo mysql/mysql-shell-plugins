@@ -31,6 +31,15 @@ import {
     StandalonePresentationInterface,
 } from "../../../../../modules/db-editor/execution/StandalonePresentationInterface.js";
 
+// jsdom does not implement setHTML; the native sanitizer is exercised by the Electron tests.
+vi.mock("../../../../../components/ResultView/VisualExplainSvg.js", () => {
+    return {
+        createVisualExplainSvg: (source: string): Element => {
+            return new DOMParser().parseFromString(source, "image/svg+xml").documentElement;
+        },
+    };
+});
+
 describe("Standalone presentation interface tests", (): void => {
     it("keeps the embedded result pane visible when results are removed", () => {
         const setState = vi.fn();

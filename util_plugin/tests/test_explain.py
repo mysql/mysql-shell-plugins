@@ -22,7 +22,8 @@
 # 51 Franklin St, Fifth Floor, Boston, MA 02110-1301 USA
 
 from util_plugin.visual.exported import do_explain, render_explain_plan
-from util_plugin.visual.explain import InvalidExplainPlan
+from util_plugin.visual.explain import InvalidExplainPlan, k_svg_style, k_svg_dark_style
+from util_plugin.visual.widgets import Icon, Point
 import os
 import json
 from mysqlsh import DBError
@@ -243,15 +244,15 @@ def test_render_explain_plan_source_identity_in_title():
         show_query=False,
     )
 
-    table_caption = '<tspan class="caption" x="0" dy="12">Table</tspan>'
+    table_caption = '<tspan class="ve-caption" x="0" dy="12">Table</tspan>'
     assert table_caption not in compact
     assert table_caption not in detailed
-    assert '<tspan class="access_type_text" x="0" dy="14">table scan</tspan>' in compact
+    assert '<tspan class="ve-access_type_text" x="0" dy="14">table scan</tspan>' in compact
     assert ">city</tspan>" in compact
-    assert '<tspan class="access_type_text" x="0" dy="14">table scan</tspan>' in detailed
-    assert '<tspan class="source_table_name" x="0" dy="14">sakila.city</tspan>' in detailed
-    assert '<tspan class="access_type_text" x="0" dy="14">index_lookup</tspan>' in index
-    assert '<tspan class="source_table_name" x="0" dy="14">sakila.city</tspan>' in index
+    assert '<tspan class="ve-access_type_text" x="0" dy="14">table scan</tspan>' in detailed
+    assert '<tspan class="ve-source_table_name" x="0" dy="14">sakila.city</tspan>' in detailed
+    assert '<tspan class="ve-access_type_text" x="0" dy="14">index_lookup</tspan>' in index
+    assert '<tspan class="ve-source_table_name" x="0" dy="14">sakila.city</tspan>' in index
     assert ">idx_fk_country_id</tspan>" in index
 
 
@@ -314,7 +315,7 @@ def test_render_explain_plan_sales_by_film_category_select_star():
     assert 'data-operation="Table scan on <temporary>"' not in actual
     assert 'data-table_name="<temporary>"' not in actual
     assert ">&lt;temporary&gt;</tspan>" in actual
-    assert '<g transform="translate(0.0 2200.0)" class="query_box">' in actual
+    assert '<g transform="translate(0.0 2200.0)" class="ve-query_box">' in actual
     assert ">SELECT</tspan>" in actual
     assert ">sakila</tspan>" in actual
     assert ">sales_by_film_category</tspan>" in actual
@@ -329,7 +330,7 @@ def test_render_explain_plan_bottom_up_single_input_nodes_align_vertically():
         show_description=False,
     )
     arrow_widths_by_operation = {}
-    for match in re.finditer(r'<polygon class="arrow" points="([^"]+)"', actual):
+    for match in re.finditer(r'<polygon class="ve-arrow" points="([^"]+)"', actual):
         operations = list(
             re.finditer(r'data-operation="([^"]+)"', actual[: match.start()])
         )
@@ -378,9 +379,9 @@ def test_render_explain_plan_dark_mode_css():
         (input_path / "select_1.json").read_text(), "-", dark_mode=True
     )
 
-    assert ".box_body { fill: #172033; stroke: #475569; }" in actual
-    assert ".box_header { stroke: #0b122030; }" in actual
-    assert ".text, .subtext, .code_text, .bold_text { fill: #d6deea; }" in actual
+    assert ".ve-box_body { fill: #172033; stroke: #475569; }" in actual
+    assert ".ve-box_header { stroke: #0b122030; }" in actual
+    assert "svg.ve-root.ve-dark .ve-bold_text { fill: #d6deea; }" in actual
 
     custom = render_explain_plan(
         (input_path / "select_1.json").read_text(), "-", dark_mode=True, css="hello world"
@@ -567,3 +568,61 @@ def test_badargs(tmp_path):
 
     with pytest.raises(InvalidExplainPlan) as e:
         render_explain_plan('{"query_block":{}}', outpath)
+
+
+@pytest.mark.parametrize("name,tag,count", [
+    ("filtericon", "polygon", 1),
+    ("sorticon", "line", 5),
+    ("limiticon", "rect", 10),
+    ("aggregateicon", "path", 1),
+    ("streamicon", "polygon", 1),
+    ("windowicon", "rect", 2),
+])
+def test_explain_icons_are_independent_geometry(name: str, tag: str, count: int) -> None:
+    icon = Icon(name, width=16, height=14, opacity="40%")
+    icon.set_pos(Point(4, 2))
+    first = icon.draw()
+    second = icon.draw()
+    assert first is not second
+    assert first.elements[0] is not second.elements[0]
+    first.elements.clear()
+
+    root = ET.fromstring(str(second))
+    assert root.tag == "g"
+    assert root.attrib == {
+        "transform": "translate(4.0 2.0)", "opacity": "40%", "class": "ve-explain_icon"
+    }
+    assert root[0].tag == tag
+    assert len(root) == count
+    assert all(child.attrib["stroke"] == "white" for child in root)
+    assert icon.calc_min_size().w == 16
+    assert icon.calc_min_size().h == 14
+    assert not root.findall(".//use")
+
+
+def test_explain_styles_are_scoped_and_exports_are_self_contained() -> None:
+    ns = {"svg": "http://www.w3.org/2000/svg"}
+    for dark, css in [(False, k_svg_style), (True, k_svg_dark_style)]:
+        root = ET.fromstring(render_explain_plan(
+            (input_path / "select_city_order.json").read_text(), "-", dark_mode=dark
+        ))
+        assert root.attrib["class"] == ("ve-root ve-dark" if dark else "ve-root")
+        assert all(
+            name.startswith("ve-")
+            for element in root.iter()
+            for name in element.attrib.get("class", "").split()
+        )
+        assert root.find("svg:style", ns).text == css
+        assert "svg.ve-root .ve-title" in css
+        assert not root.findall(".//svg:use", ns)
+        assert not root.findall(".//svg:symbol", ns)
+        assert root.findall(".//svg:g[@class='ve-explain_icon']", ns)
+
+
+def test_explain_undefined_icon_keeps_an_empty_slot() -> None:
+    icon = Icon("unknown", width=16, height=14, opacity="40%")
+    root = ET.fromstring(str(icon.draw()))
+    assert root.tag == "g"
+    assert len(root) == 0
+    assert icon.calc_min_size().w == 16
+    assert icon.calc_min_size().h == 14

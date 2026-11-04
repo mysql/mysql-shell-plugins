@@ -27,7 +27,7 @@
 /* eslint-disable @typescript-eslint/no-unsafe-return */
 
 import { afterEach, beforeEach, describe, expect, it, vi, type MockInstance } from "vitest";
-import { act, render } from "@testing-library/preact";
+import { act, render, waitFor } from "@testing-library/preact";
 import { createRef, type ComponentChild } from "preact";
 
 import { CellComponent, RowComponent, type EmptyCallback } from "tabulator-tables";
@@ -39,6 +39,7 @@ import type { DataCallback } from "../../../../communication/MessageScheduler.js
 import type { IDbEditorResultSetData, ShellAPIGui } from "../../../../communication/ProtocolGui.js";
 import { CheckState } from "../../../../components/ui/Checkbox/Checkbox.js";
 import type { ISplitterPaneSizeInfo } from "../../../../components/ui/SplitContainer/SplitContainer.js";
+import { TreeGrid } from "../../../../components/ui/TreeGrid/TreeGrid.js";
 import {
     ILakehouseNavigatorProperties, ILakehouseNavigatorSavedState, ILakehouseNavigatorState, ILakehouseTable,
     ILakehouseTask, ILakehouseTaskItem, IObjectStorageTreeItem, LakehouseNavigator, LakehouseNavigatorTab,
@@ -77,10 +78,10 @@ class TestLakehouseNavigator extends LakehouseNavigator {
     declare public objectStoreTreeGridColumnFormatter: (cell: CellComponent, formatterParams: {},
         onRendered: EmptyCallback) => string | HTMLElement;
     declare public schemasTreeGridColumnFormatter: (cell: CellComponent, formatterParams: {},
-        onRendered: EmptyCallback) => string | HTMLElement;
+        onRendered: EmptyCallback) => HTMLElement;
     declare public tablesTreeGridRowFormatter: (row: RowComponent) => void;
     declare public tablesTreeGridColumnFormatter: (cell: CellComponent, formatterParams: {},
-        onRendered: EmptyCallback) => string | HTMLElement;
+        onRendered: EmptyCallback) => HTMLElement;
     declare public taskTreeGridRowFormatter: (row: RowComponent) => void;
     declare public taskTreeGridColumnFormatter: (cell: CellComponent) => string | HTMLElement;
     declare public objTreeHandleRowExpanded: (row: RowComponent) => void;
@@ -138,6 +139,40 @@ describe("LakehouseNavigator tests", () => {
         expect(container).toMatchSnapshot();
 
         unmount();
+    });
+
+    it.each(["schemaName", "comment"])("renders HTML and entities literally in %s cells", async (field) => {
+        const instance = new TestLakehouseNavigator(props);
+        const formatter = field === "schemaName"
+            ? instance.schemasTreeGridColumnFormatter
+            : instance.tablesTreeGridColumnFormatter;
+        const values = ["<b>metadata</b>", '<img src="invalid:" onerror="void 0">',
+            '<svg onload="void 0"></svg>', "&lt;metadata&gt; &amp;", ""];
+        const gridRef = createRef<TreeGrid>();
+        const { unmount } = render(<TreeGrid
+            ref={gridRef}
+            columns={[{ title: field, field, formatter }]}
+            tableData={values.map((value, index) => {
+                return { id: index, [field]: value };
+            })}
+        />);
+
+        try {
+            await waitFor(() => {
+                expect(gridRef.current?.getRows()).toHaveLength(values.length);
+            });
+            gridRef.current!.getRows().forEach((row, index) => {
+                const cell = row.getCell(field);
+                const element = cell.getElement();
+                expect(element.textContent).toBe(values[index]);
+                expect(element.querySelector("b, img, svg")).toBeNull();
+                expect(cell.getValue()).toBe(values[index]);
+            });
+        } finally {
+            const table = await gridRef.current?.table;
+            table?.destroy();
+            unmount();
+        }
     });
 
     it("Test getDerivedStateFromProps function when state is undefined", () => {
@@ -1271,7 +1306,7 @@ describe("LakehouseNavigator tests", () => {
 
             const result = navigatorRef.current!.schemasTreeGridColumnFormatter(cell, {}, vi.fn());
 
-            expect(result).toBe(schemaName);
+            expect(result.textContent).toBe(schemaName);
         });
 
         it("should add correct class to the cell element", () => {
@@ -1405,7 +1440,7 @@ describe("LakehouseNavigator tests", () => {
                 return "tableName";
             } });
 
-            const result = navigatorRef.current!.tablesTreeGridColumnFormatter(cell, {}, onRendered) as HTMLElement;
+            const result = navigatorRef.current!.tablesTreeGridColumnFormatter(cell, {}, onRendered);
 
             expect(result.classList.contains("tableField")).toBe(true);
             const statusIcon = result.querySelector(".itemLoaded");
@@ -1425,7 +1460,7 @@ describe("LakehouseNavigator tests", () => {
                 return "tableName";
             } });
 
-            const result = navigatorRef.current!.tablesTreeGridColumnFormatter(cell, {}, onRendered) as HTMLElement;
+            const result = navigatorRef.current!.tablesTreeGridColumnFormatter(cell, {}, onRendered);
 
             expect(result.classList.contains("tableField")).toBe(true);
             const statusIcon = result.querySelector(".itemLoading");
@@ -1447,7 +1482,7 @@ describe("LakehouseNavigator tests", () => {
 
             const result = navigatorRef.current!.tablesTreeGridColumnFormatter(cell, {}, onRendered);
 
-            expect(result).toBe("1.2m");
+            expect(result.textContent).toBe("1.2m");
             expect(cell.getElement().classList.contains("sizeField")).toBe(true);
         });
 
@@ -1463,7 +1498,7 @@ describe("LakehouseNavigator tests", () => {
 
             const result = navigatorRef.current!.tablesTreeGridColumnFormatter(cell, {}, onRendered);
 
-            expect(result).toBe("1.00 MB");
+            expect(result.textContent).toBe("1.00 MB");
             expect(cell.getElement().classList.contains("sizeField")).toBe(true);
         });
 
@@ -1479,7 +1514,7 @@ describe("LakehouseNavigator tests", () => {
 
             const result = navigatorRef.current!.tablesTreeGridColumnFormatter(cell, {}, onRendered);
 
-            expect(result).toBe("2024-01-15 14:30:00");
+            expect(result.textContent).toBe("2024-01-15 14:30:00");
             expect(cell.getElement().classList.contains("dateField")).toBe(true);
         });
 
@@ -1495,7 +1530,7 @@ describe("LakehouseNavigator tests", () => {
 
             const result = navigatorRef.current!.tablesTreeGridColumnFormatter(cell, {}, onRendered);
 
-            expect(result).toBe("Test comment");
+            expect(result.textContent).toBe("Test comment");
             expect(cell.getElement().classList.contains("commentField")).toBe(true);
         });
 
@@ -1511,7 +1546,7 @@ describe("LakehouseNavigator tests", () => {
 
             const result = navigatorRef.current!.tablesTreeGridColumnFormatter(cell, {}, onRendered);
 
-            expect(result).toBe("-");
+            expect(result.textContent).toBe("-");
             expect(cell.getElement().classList.contains("sizeField")).toBe(true);
         });
 
@@ -1527,7 +1562,7 @@ describe("LakehouseNavigator tests", () => {
 
             const result = navigatorRef.current!.tablesTreeGridColumnFormatter(cell, {}, onRendered);
 
-            expect(result).toBe("-");
+            expect(result.textContent).toBe("-");
             expect(cell.getElement().classList.contains("sizeField")).toBe(true);
         });
     });

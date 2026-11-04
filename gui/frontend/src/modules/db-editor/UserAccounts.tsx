@@ -4867,28 +4867,28 @@ export class UserAccounts extends ComponentBase<IUserAccountsProperties, IUserAc
         return this.renderIntoHost(this.renderStatusPill("UNLOCKED", "on", Codicon.Unlock));
     };
 
-    private userNameFormatter = (cell: CellComponent): string => {
+    private userNameFormatter = (cell: CellComponent): HTMLElement => {
         type IUserRow = IUserAccountsState["rows"][number];
         const data = cell.getRow().getData() as IUserRow;
 
-        return data.user;
+        return this.renderIntoHost(<span>{data.user}</span>);
     };
 
-    private hostMatcherFormatter = (cell: CellComponent): string => {
+    private hostMatcherFormatter = (cell: CellComponent): HTMLElement => {
         type IUserRow = IUserAccountsState["rows"][number];
         const data = cell.getRow().getData() as IUserRow;
 
-        return data.host;
+        return this.renderIntoHost(<span>{data.host}</span>);
     };
 
-    private authenticationPluginFormatter = (cell: CellComponent): HTMLElement | string => {
+    private authenticationPluginFormatter = (cell: CellComponent): HTMLElement => {
         type IUserRow = IUserAccountsState["rows"][number];
         const data = cell.getRow().getData() as IUserRow;
         const plugin = data.authenticationPlugins[0] ?? "";
         const additionalFactors = data.authenticationPlugins.length - 1;
 
         if (additionalFactors === 0) {
-            return plugin;
+            return this.renderIntoHost(<span>{plugin}</span>);
         }
 
         return this.renderIntoHost(

@@ -25,7 +25,7 @@ import svg
 from enum import Enum
 from typing import Optional, List, Any, Tuple
 
-from .svg_utils import escape_svg_text
+from .svg_utils import escape_svg_text, make_icon
 
 debug = 0
 
@@ -562,7 +562,7 @@ def guesstimate_segmented_line_width(
     if not segments:
         return 0.0
 
-    monospace = "code" in segments[0][1].get("class_", [])
+    monospace = "ve-code" in segments[0][1].get("class_", [])
     return guesstimate_text_width(
         "".join([t for t, _ in segments]),
         char_width=char_width,
@@ -701,10 +701,17 @@ class Text(Widget):
 
 
 class Icon(Widget):
-    _symbol_name = None
+    _symbol_name: str = ""
     _computed_min_size = Size()
 
-    def __init__(self, symbol, width=20, height=20, opacity=None, **kwargs):
+    def __init__(
+        self,
+        symbol: str,
+        width: int = 20,
+        height: int = 20,
+        opacity: Optional[str] = None,
+        **kwargs,
+    ) -> None:
         super().__init__(**kwargs)
         self._symbol_name = symbol
         self._fixed_width = width
@@ -712,10 +719,7 @@ class Icon(Widget):
         self._opacity = opacity
 
     def do_draw(self) -> Optional[svg.Element]:
-        style = []
-        if self.style:
-            style.append(self.style)
-        return svg.Use(x=0, y=0, href=f"#{self._symbol_name}", opacity=self._opacity)
+        return make_icon(self._symbol_name, opacity=self._opacity)
 
     def calc_min_size(self) -> Size:
         return Size(self._fixed_width, self._fixed_height)
@@ -854,7 +858,9 @@ class InfoCard(Frame):
                     y=20,
                     text=escape_svg_text(self.title),
                     fill="white",
-                    style="font: 12px sans-serif; alignment-baseline: bottom;",
+                    font_size="12px",
+                    font_family="sans-serif",
+                    alignment_baseline="bottom",
                 ),
                 super().do_draw(),
             ]

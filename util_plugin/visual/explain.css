@@ -1,0 +1,156 @@
+/*
+ * Copyright (c) 2025, 2026, Oracle and/or its affiliates.
+ *
+ * This program is free software; you can redistribute it and/or modify
+ * it under the terms of the GNU General Public License, version 2.0,
+ * as published by the Free Software Foundation.
+ *
+ * This program is designed to work with certain software (including
+ * but not limited to OpenSSL) that is licensed under separate terms, as
+ * designated in a particular file or component or in included license
+ * documentation.  The authors of MySQL hereby grant you an additional
+ * permission to link the program and your derivative works with the
+ * separately licensed software that they have either included with
+ * the program or referenced in the documentation.
+ *
+ * This program is distributed in the hope that it will be useful,  but
+ * WITHOUT ANY WARRANTY; without even the implied warranty of
+ * MERCHANTABILITY or FITNESS FOR A PARTICULAR PURPOSE.  See
+ * the GNU General Public License, version 2.0, for more details.
+ *
+ * You should have received a copy of the GNU General Public License
+ * along with this program; if not, write to the Free Software Foundation, Inc.,
+ * 51 Franklin St, Fifth Floor, Boston, MA 02110-1301 USA
+ */
+
+svg.ve-root { background-color: #ffffff; }
+
+svg.ve-root .ve-caption { font: 10px sans-serif; text-anchor: start; alignment-baseline: bottom; fill: #666; stroke: transparent; }
+svg.ve-root .ve-title { font: 11px sans-serif; text-anchor: start; alignment-baseline: bottom; fill: #fff; stroke: transparent; }
+svg.ve-root .ve-access_type_text { font-size: 10px; font-style: italic; }
+svg.ve-root .ve-source_table_name { font-weight: bold; }
+svg.ve-root .ve-text { font: 11px sans-serif; text-anchor: start; alignment-baseline: bottom; fill: #555; stroke: transparent; }
+svg.ve-root .ve-subtext { font: 11px sans-serif; text-anchor: start; alignment-baseline: bottom; fill: #555; stroke: transparent; }
+svg.ve-root .ve-code_text { font: 10px monospace; text-anchor: start; alignment-baseline: bottom; fill: #555; stroke: transparent; }
+svg.ve-root .ve-bold_text { font: bold 11px sans-serif; text-anchor: start; alignment-baseline: bottom; fill: #555; stroke: transparent; }
+svg.ve-root .ve-join_text { font: bold 11px sans-serif; text-anchor: middle; alignment-baseline: bottom; fill: #111; stroke: transparent; }
+svg.ve-root .ve-join_access_type_text { font: bold italic 10px sans-serif; text-anchor: middle; alignment-baseline: bottom; fill: #111; stroke: transparent; }
+svg.ve-root .ve-join_subtext { font: 11px sans-serif; text-anchor: middle; alignment-baseline: bottom; fill: #111; stroke: transparent; }
+svg.ve-root .ve-bold_join_subtext { font: bold 11px sans-serif; text-anchor: middle; alignment-baseline: bottom; fill: #111; stroke: transparent; }
+svg.ve-root .ve-subheading { stroke: #f8f8f8; fill: #f0f0f0; }
+svg.ve-root .ve-subheading_text { font: italic 9px sans-serif; text-anchor: start; alignment-baseline: bottom; fill: #444; stroke: transparent; }
+svg.ve-root .ve-description { stroke: #f0f0f0; fill: #f0f0f0; }
+svg.ve-root .ve-description_text { font: 9px sans-serif; text-anchor: start; alignment-baseline: bottom; fill: #444; stroke: transparent; }
+svg.ve-root .ve-box_body { fill: #fff; stroke: #ccc; }
+svg.ve-root .ve-box_content {}
+svg.ve-root .ve-query_box { fill: #fff; }
+svg.ve-root .ve-cost_box { stroke: #f0f0f0; fill: #f8f8f8; rx: 2; }
+svg.ve-root .ve-subquery_heading { fill: #eee; stroke: #eee; rx: 2; }
+svg.ve-root .ve-subquery_text { font: 10px sans-serif; text-anchor: start; alignment-baseline: bottom; fill: #555; stroke: transparent; }
+svg.ve-root .ve-subquery_box { fill: transparent; stroke: #aaa; rx: 2; stroke-dasharray: 4,2; }
+svg.ve-root .ve-total_rows_text { font: 11px sans-serif; text-anchor: start; alignment-baseline: bottom; }
+svg.ve-root .ve-total_rows_text_v { font: 11px sans-serif; writing-mode: tb; text-anchor: end; alignment-baseline: bottom; }
+svg.ve-root .ve-total_rows_text_vflip { font: 11px sans-serif; writing-mode: tb; text-anchor: start; alignment-baseline: bottom; }
+svg.ve-root .ve-join_phase { font: 10px sans-serif; text-anchor: end; alignment-baseline: bottom; fill: #666; stroke: transparent; }
+svg.ve-root .ve-index_index_lookup_title { fill: #111111; }
+svg.ve-root .ve-index_index_scan_title { fill: #111111; }
+svg.ve-root .ve-index_index_range_scan_title { fill: #111111; }
+svg.ve-root .ve-index_pushed_join_ref_title { fill: #111111; }
+svg.ve-root .ve-index_multi_range_read_title { fill: #111111; }
+svg.ve-root .ve-index_index_skip_scan_title { fill: #111111; }
+svg.ve-root .ve-index_group_index_skip_scan_title { fill: #111111; }
+svg.ve-root .ve-index_dynamic_index_range_scan_title { fill: #111111; }
+svg.ve-root .ve-source_title { fill: #111111; }
+svg.ve-root .ve-materialize_information_schema_title { fill: #111111; }
+svg.ve-root .ve-rows_fetched_before_execution_title { fill: #111111; }
+svg.ve-root .ve-zero_rows_title { fill: #111111; }
+svg.ve-root .ve-materialize_title { fill: #111111; }
+svg.ve-root .ve-table_title { fill: #111111; }
+svg.ve-root .ve-table_secondary_title { fill: #111111; }
+svg.ve-root .ve-replace_values_title { fill: #111111; }
+svg.ve-root .ve-filter_title { fill: #111111; }
+svg.ve-root .ve-sort_title { fill: #111111; }
+svg.ve-root .ve-limit_title { fill: #111111; }
+svg.ve-root .ve-window_title { fill: #111111; }
+svg.ve-root .ve-aggregate_title { fill: #111111; }
+svg.ve-root .ve-append_title { fill: #111111; }
+svg.ve-root .ve-temp_table_aggregate_title { fill: #111111; }
+svg.ve-root .ve-stream_title { fill: #111111; }
+svg.ve-root .ve-remove_duplicates_from_groups_title { fill: #111111; }
+svg.ve-root .ve-total_rows_text {
+    paint-order: stroke; stroke: #ffffff; stroke-width: 3px; stroke-linejoin: round;
+}
+svg.ve-root .ve-total_rows_text_v {
+    paint-order: stroke; stroke: #ffffff; stroke-width: 3px; stroke-linejoin: round;
+}
+svg.ve-root .ve-total_rows_text_vflip {
+    paint-order: stroke; stroke: #ffffff; stroke-width: 3px; stroke-linejoin: round;
+}
+svg.ve-root .ve-join_phase {
+    paint-order: stroke; stroke: #ffffff; stroke-width: 3px; stroke-linejoin: round;
+}
+svg.ve-root .ve-identifier { fill: #444; font: 10px monospace; text-anchor: start; alignment-baseline: bottom; }
+svg.ve-root .ve-comment { fill: #666; font: 10px monospace; text-anchor: start; alignment-baseline: bottom; }
+svg.ve-root .ve-string { fill: #7e4725; font: 10px monospace; text-anchor: start; alignment-baseline: bottom; }
+svg.ve-root .ve-number { fill: #266; font: 10px monospace; text-anchor: start; alignment-baseline: bottom; }
+svg.ve-root .ve-keyword { fill: #2460a5; font: 10px monospace; text-anchor: start; alignment-baseline: bottom; }
+svg.ve-root .ve-operator { fill: #76500b; font: 10px monospace; text-anchor: start; alignment-baseline: bottom; }
+svg.ve-root .ve-index_index_lookup { stroke: #88cc88; fill: #77cc77; }
+svg.ve-root .ve-index_index_scan { stroke: #a62; fill: #e84; }
+svg.ve-root .ve-index_index_range_scan { stroke: #ba5; fill: #ec5; }
+svg.ve-root .ve-index_pushed_join_ref { stroke: #eecc88; fill: #5cb; }
+svg.ve-root .ve-index_multi_range_read { stroke: #888822; fill: #ec5; }
+svg.ve-root .ve-index_index_skip_scan { stroke: #a62; fill: #e84; }
+svg.ve-root .ve-index_group_index_skip_scan { stroke: #a62; fill: #e84; }
+svg.ve-root .ve-index_dynamic_index_range_scan { stroke: #888822; fill: #ec5; }
+svg.ve-root .ve-index_text { font: bold 11px sans-serif; text-anchor: start; alignment-baseline: middle; }
+svg.ve-root .ve-index_subtext { font: 11px sans-serif; text-anchor: start; alignment-baseline: middle; }
+svg.ve-root .ve-source { stroke: #444444; fill: #cccccc; }
+svg.ve-root .ve-source_text { font: bold 11px sans-serif; text-anchor: start; alignment-baseline: middle; }
+svg.ve-root .ve-source_subtext { font: 11px sans-serif; text-anchor: start; alignment-baseline: middle; }
+svg.ve-root .ve-source_subtext2 { font:  9px sans-serif; text-anchor: start; alignment-baseline: middle; }
+svg.ve-root .ve-materialize_information_schema { stroke: #8899aa; fill: #88ccee; }
+svg.ve-root .ve-rows_fetched_before_execution { stroke: #8899aa; fill: #8ad; }
+svg.ve-root .ve-rows_fetched_before_execution_text { font: bold 11px sans-serif; }
+svg.ve-root .ve-zero_rows { stroke: #888; fill: #aaa; }
+svg.ve-root .ve-nested_loop { fill: #c69; }
+svg.ve-root .ve-nested_loop_text { fill: #222222; font: bold 11px sans-serif; text-anchor: middle; alignment-baseline: middle; }
+svg.ve-root .ve-hash { fill: #9cc; }
+svg.ve-root .ve-hash_text { fill: #222222; font: bold 11px sans-serif; text-anchor: middle; alignment-baseline: middle; }
+svg.ve-root .ve-batch_key_access { fill: #bbeeee; }
+svg.ve-root .ve-batch_key_access_text { fill: #222222; font: bold 11px sans-serif; text-anchor: middle; alignment-baseline: middle; }
+svg.ve-root .ve-filter { stroke: #aaaa44; fill: #cca; }
+svg.ve-root .ve-sort { stroke: #aaaa44; fill: #cca; }
+svg.ve-root .ve-limit { stroke: #aaaa44; fill: #cca; }
+svg.ve-root .ve-window { stroke: #aaaa44; fill: #cca; }
+svg.ve-root .ve-aggregate { stroke: #aaaa44; fill: #cca; }
+svg.ve-root .ve-append { stroke: #aaaa44; fill: #cca; }
+svg.ve-root .ve-temp_table_aggregate { stroke: #aaaa44; fill: #cca; }
+svg.ve-root .ve-temp_table_aggregate_text { font: bold 11px sans-serif; text-anchor: start; alignment-baseline: bottom; fill: #111111; }
+svg.ve-root .ve-stream { stroke: #aaaa44; fill: #cca; }
+svg.ve-root .ve-remove_duplicates_from_groups { stroke: #aaaa44; fill: #cca; }
+svg.ve-root .ve-remove_duplicates_from_groups_text { font: bold 11px sans-serif; text-anchor: start; alignment-baseline: bottom; fill: #111111; }
+svg.ve-root .ve-operation_text { font: bold 11px sans-serif; text-anchor: start; alignment-baseline: bottom; fill: #111111; }
+svg.ve-root .ve-operation_subtext { font: 11px sans-serif; text-anchor: start; alignment-baseline: bottom; fill: #111111; }
+svg.ve-root .ve-operation_subtext2 { font: 9px sans-serif; text-anchor: start; alignment-baseline: bottom; fill: #111111; }
+svg.ve-root .ve-materialize { stroke: #a9c; fill: #98d;  }
+svg.ve-root .ve-materialize_text { font: bold 11px sans-serif; text-anchor: start; alignment-baseline: bottom; fill: #111111; }
+svg.ve-root .ve-materialize_subtext { font: 11px sans-serif; text-anchor: start; alignment-baseline: bottom; fill: #111111; }
+svg.ve-root .ve-update { stroke: #44f; fill: #44f; }
+svg.ve-root .ve-insert { stroke: #44a; fill: #44a; }
+svg.ve-root .ve-insert_values { stroke: #44a; fill: #44a; }
+svg.ve-root .ve-replace_values { stroke: #4a4; fill: #4a4; }
+svg.ve-root .ve-delete_rows { stroke: #a44; stroke-width: 2; fill: #a44; }
+svg.ve-root .ve-update_body { fill: #eee; stroke: #ccc; }
+svg.ve-root .ve-update_text { font: bold 11px sans-serif; text-anchor: start; alignment-baseline: middle; }
+svg.ve-root .ve-badge_text { font: 8px sans-serif; text-anchor: middle; alignment-baseline: bottom; fill: #fff; }
+svg.ve-root .ve-badge { fill: #555; rx:5; stroke-width: 0; }
+svg.ve-root .ve-engine_badge { fill: #2F6F89; rx:5; stroke-width: 0; }
+svg.ve-root .ve-table { stroke: #b77; fill: #d88; }
+svg.ve-root .ve-table_secondary { stroke: #6aa; fill: #7cc; }
+svg.ve-root .ve-table_frame { stroke: #bbbbbb; fill: transparent; }
+svg.ve-root .ve-subquery_frame { stroke: #bbbbbb; fill: transparent; }
+svg.ve-root .ve-result { stroke: #a0a0a0; fill: #aaaaaa; rx: 3; }
+svg.ve-root .ve-result_head { stroke: #a0a0a0; fill: #888888; rx:3; }
+svg.ve-root .ve-result_text { font: bold 11px sans-serif; fill: #111111; text-anchor: middle; alignment-baseline: middle; }
+svg.ve-root .ve-arrow { stroke: transparent; fill: #aaa; }

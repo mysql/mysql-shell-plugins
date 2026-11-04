@@ -23,7 +23,7 @@
  * 51 Franklin St, Fifth Floor, Boston, MA 02110-1301 USA
  */
 
-import { act, render, waitFor } from "@testing-library/preact";
+import { act, fireEvent, render, waitFor } from "@testing-library/preact";
 import { existsSync, readFileSync } from "node:fs";
 import { dirname, join } from "node:path";
 import { createRef, type RefObject } from "preact";
@@ -36,6 +36,8 @@ import {
 } from "../../../../../components/ResultView/ResultView.js";
 import { defaultCellValue } from "../../../../../components/ResultView/ResultCellValue.js";
 import type { TreeGrid } from "../../../../../components/ui/TreeGrid/TreeGrid.js";
+import { TooltipProvider } from "../../../../../components/ui/Tooltip/Tooltip.js";
+import * as htmlHelpers from "../../../../../components/ui/html-helpers.js";
 import { Assets } from "../../../../../supplement/Assets.js";
 import { requisitions } from "../../../../../supplement/Requisitions.js";
 import { KeyboardKeys } from "../../../../../utilities/helpers.js";
@@ -105,6 +107,11 @@ interface IResultViewInternals {
     editingCell?: CellComponent;
     generateColumnDefinitions: (columns: IColumnInfo[], editable: boolean) => Array<{ editable?: () => boolean; }>;
     handleConfirm: (cell: CellComponent) => void;
+    stringFormatter: (
+        cell: CellComponent,
+        formatterParams: { info: IColumnInfo; },
+        onRendered: EmptyCallback,
+    ) => HTMLElement;
     numberFormatter: (
         cell: CellComponent,
         formatterParams: { info: IColumnInfo; },
@@ -217,6 +224,224 @@ describe("Result View Tests", (): void => {
         expect(row.getCell(field).getValue()).toBe(1);
 
         unmount();
+    });
+
+    it.each([
+        DBDataType.TinyInt, DBDataType.SmallInt, DBDataType.MediumInt, DBDataType.Int, DBDataType.Bigint,
+        DBDataType.String, DBDataType.Varchar, DBDataType.TinyText, DBDataType.Text,
+        DBDataType.MediumText, DBDataType.LongText, DBDataType.Enum, DBDataType.Set,
+        DBDataType.Json, DBDataType.Unknown,
+    ])("renders HTML and entities as literal text for %s columns", async (dataType) => {
+        const values = [
+            "<b>Hello</b>",
+            '<img src="invalid:" onerror="void 0">',
+            '<svg onload="void 0"></svg>',
+            `A & B < C > D "quoted" 'single'`,
+            "&lt;b&gt;Hello&lt;/b&gt; &amp;",
+            JSON.stringify({ html: "<b>Hello</b> &amp;" }),
+            0,
+            -7,
+            "18446744073709551615",
+            "",
+            null,
+        ];
+        const column = createColumn("content", "content");
+        column.dataType.type = dataType;
+        const resultSet = createResultSet("literal-cell-content", values.map((content, index) => {
+            return { id: index + 1, content };
+        }), [column]);
+        const viewRef = createRef<TestResultView>();
+        const { unmount } = render(
+            <TestResultView ref={viewRef} resultSet={resultSet} editModeActive={false} editable={false} />,
+        );
+
+        try {
+            await waitFor(() => {
+                expect(viewRef.current?.gridRef.current?.getRows()).toHaveLength(values.length);
+            });
+
+            viewRef.current!.gridRef.current!.getRows().forEach((row, index) => {
+                const cell = row.getCell("content");
+                const element = cell.getElement();
+
+                if (values[index] === null) {
+                    expect(element.querySelector(".icon")?.getAttribute("style")).toContain(Assets.data.nullIcon);
+                } else {
+                    expect(element.textContent).toBe(String(values[index]));
+                    expect(element.querySelector("b, img, svg")).toBeNull();
+                }
+                expect(cell.getValue()).toBe(values[index]);
+            });
+        } finally {
+            unmount();
+        }
+    });
+
+    it("renders HTML and entities in column titles as literal text", async () => {
+        const titles = ["<b>content</b>", '<img src="invalid:" onerror="void 0">', "&lt;content&gt; &amp;", ""];
+        const columns = titles.map((title, index) => {
+            return createColumn(title, String(index));
+        });
+        const resultSet = createResultSet("literal-column-titles", [{ id: 1 }], columns);
+        const viewRef = createRef<TestResultView>();
+        const { unmount } = render(
+            <TestResultView ref={viewRef} resultSet={resultSet} editModeActive={false} editable={false} />,
+        );
+
+        try {
+            await waitFor(() => {
+                expect(viewRef.current?.gridRef.current?.getRows()).toHaveLength(1);
+            });
+
+            columns.forEach((column) => {
+                const cell = viewRef.current!.gridRef.current!.getRows()[0].getCell(column.field);
+                const titleElement = cell.getColumn().getElement().querySelector(".tabulator-col-title");
+
+                expect(titleElement?.textContent).toBe(column.title || "\u00a0");
+                expect(titleElement?.querySelector("b, img")).toBeNull();
+            });
+        } finally {
+            unmount();
+        }
+    });
+
+    it("renders clipped column title tooltips as literal text", async () => {
+        const title = '<b>content</b> <img src="invalid:" onerror="void 0"> &lt;content&gt; &amp;';
+        const resultSet = createResultSet("literal-header-tooltip", [{ id: 1, content: "value" }], [
+            createColumn(title, "content"),
+        ]);
+        const viewRef = createRef<TestResultView>();
+        const { unmount } = render(
+            <TestResultView ref={viewRef} resultSet={resultSet} editModeActive={false} editable={false} />,
+        );
+
+        try {
+            await waitFor(() => {
+                expect(viewRef.current?.gridRef.current?.getRows()).toHaveLength(1);
+            });
+            const cell = viewRef.current!.gridRef.current!.getRows()[0].getCell("content");
+            const header = cell.getColumn().getElement();
+            const titleElement = header.querySelector<HTMLElement>(".tabulator-col-title")!;
+            Object.defineProperties(titleElement, {
+                clientWidth: { configurable: true, value: 50 },
+                scrollWidth: { configurable: true, value: 250 },
+            });
+
+            fireEvent.mouseMove(header);
+            await waitFor(() => {
+                const tooltip = document.querySelector(".tabulator-tooltip");
+                expect(tooltip?.textContent).toBe(title);
+                expect(tooltip?.querySelector("b, img")).toBeNull();
+            });
+        } finally {
+            const table = await viewRef.current?.gridRef.current?.table;
+            table?.destroy();
+            unmount();
+        }
+    });
+
+    it.each([DBDataType.String, DBDataType.Json, DBDataType.Int, DBDataType.Bigint])(
+        "keeps expansion tooltips when hovering %s cell text",
+        async (dataType) => {
+            const clippedSpy = vi.spyOn(htmlHelpers, "isElementClipped").mockReturnValue(true);
+            const heightSpy = vi.spyOn(HTMLElement.prototype, "offsetHeight", "get").mockReturnValue(200);
+            const widthSpy = vi.spyOn(HTMLElement.prototype, "offsetWidth", "get").mockReturnValue(400);
+            const value = JSON.stringify(Array.from({ length: 20 }, () => {
+                return "cell text";
+            }), undefined, 4);
+            const column = createColumn("content", "content");
+            column.dataType.type = dataType;
+            const resultSet = createResultSet("cell-text-tooltip", [{ id: 1, content: value }], [column]);
+            const viewRef = createRef<TestResultView>();
+            const tooltipRef = createRef<TooltipProvider>();
+            const { unmount } = render(<>
+                <TestResultView ref={viewRef} resultSet={resultSet} editModeActive={false} editable={false} />
+                <TooltipProvider ref={tooltipRef} showDelay={0} />
+            </>);
+
+            try {
+                await waitFor(() => {
+                    expect(viewRef.current?.gridRef.current?.getRows()).toHaveLength(1);
+                });
+                const cell = viewRef.current!.gridRef.current!.getRows()[0].getCell("content").getElement();
+                fireEvent.mouseOver(cell);
+                await waitFor(() => {
+                    expect(document.querySelector(".msg.tooltip")).not.toBeNull();
+                    expect(tooltipRef.current?.state.tooltip).toBe(value);
+                });
+
+                fireEvent.mouseOver(cell.querySelector("span")!);
+                await waitFor(() => {
+                    expect(document.querySelector(".msg.tooltip")).not.toBeNull();
+                    expect(tooltipRef.current?.state.tooltip).toBe(value);
+                });
+            } finally {
+                const table = await viewRef.current?.gridRef.current?.table;
+                table?.destroy();
+                unmount();
+                clippedSpy.mockRestore();
+                heightSpy.mockRestore();
+                widthSpy.mockRestore();
+            }
+        });
+
+    it("preserves literal HTML through editing, copying, and cancelling", async () => {
+        const originalValue = "<b>Hello</b> &lt;world&gt; &amp;";
+        const editedValue = "<i>Updated</i> &amp; <world>";
+        const resultSet = createResultSet("edit-literal-html", [{ id: 1, content: originalValue }], [
+            createColumn("content", "content"),
+        ]);
+        const onFieldEdited = vi.fn().mockResolvedValue(undefined);
+        const onFieldEditCancel = vi.fn();
+        const viewRef = createRef<TestResultView>();
+        const { unmount } = render(
+            <TestResultView
+                ref={viewRef}
+                resultSet={resultSet}
+                editModeActive={true}
+                editable={true}
+                onFieldEdited={onFieldEdited}
+                onFieldEditCancel={onFieldEditCancel}
+            />,
+        );
+
+        try {
+            await waitFor(() => {
+                expect(viewRef.current?.gridRef.current?.getRows()).toHaveLength(1);
+            });
+            const cell = viewRef.current!.gridRef.current!.getRows()[0].getCell("content");
+            const element = cell.getElement();
+            const internals = viewRef.current! as unknown as IResultViewInternals;
+
+            cell.edit();
+            const input = element.querySelector("textarea")!;
+            expect(input.value).toBe(originalValue);
+
+            fireEvent.input(input, { target: { value: editedValue } });
+            fireEvent.keyDown(input, { key: "Enter" });
+
+            await waitFor(() => {
+                expect(onFieldEdited).toHaveBeenCalledWith(0, "content", editedValue, originalValue);
+            });
+            expect(cell.getValue()).toBe(editedValue);
+            expect(element.textContent).toBe(editedValue);
+            expect(element.querySelector("i, world")).toBeNull();
+            expect(internals.formatCell(cell, true)).toBe(editedValue);
+
+            cell.edit();
+            const reopenedInput = element.querySelector("textarea")!;
+            expect(reopenedInput.value).toBe(editedValue);
+
+            fireEvent.input(reopenedInput, { target: { value: "<b>Cancelled</b>" } });
+            fireEvent.keyDown(reopenedInput, { key: "Escape" });
+
+            expect(onFieldEdited).toHaveBeenCalledOnce();
+            expect(onFieldEditCancel).toHaveBeenCalledWith(0, "content", undefined, false);
+            expect(cell.getValue()).toBe(editedValue);
+            expect(element.textContent).toBe(editedValue);
+        } finally {
+            unmount();
+        }
     });
 
     it("reloads rows after status-only updates when not editing", async () => {
@@ -836,7 +1061,8 @@ describe("Result View Tests", (): void => {
 
         const internals = viewRef.current! as unknown as IResultViewInternals;
 
-        expect(internals.numberFormatter(cell, { info: columns[0] }, vi.fn())).toBe("7");
+        expect((internals.numberFormatter(cell, { info: columns[0] }, vi.fn()) as HTMLElement).textContent)
+            .toBe("7");
         expect(internals.formatCell(cell)).toBe("7");
 
         unmount();
@@ -887,7 +1113,8 @@ describe("Result View Tests", (): void => {
 
         const internals = viewRef.current! as unknown as IResultViewInternals;
 
-        expect(internals.numberFormatter(cell, { info: columns[0] }, vi.fn())).toBe("7");
+        expect((internals.numberFormatter(cell, { info: columns[0] }, vi.fn()) as HTMLElement).textContent)
+            .toBe("7");
         expect(cellElement.classList.contains("changed")).toBe(false);
 
         unmount();

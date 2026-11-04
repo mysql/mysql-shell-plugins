@@ -690,6 +690,7 @@ export class ResultView extends ComponentBase<IResultViewProperties> {
 
             return {
                 title: info.title,
+                titleFormatter: info.title ? "plaintext" : undefined,
                 field: info.field,
                 formatter: formatter as Formatter,
                 formatterParams,
@@ -1650,7 +1651,7 @@ export class ResultView extends ComponentBase<IResultViewProperties> {
     // Also here: cannot test if it is not rendered.
     // istanbul ignore next
     private stringFormatter = (cell: CellComponent, formatterParams: IFormatterParams,
-        onRendered: EmptyCallback): string | HTMLElement => {
+        onRendered: EmptyCallback): HTMLElement => {
         this.markIfChanged(cell);
 
         const defaultIcon = this.defaultIcon(cell);
@@ -1678,7 +1679,11 @@ export class ResultView extends ComponentBase<IResultViewProperties> {
                 }
             });
 
-            return String(value);
+            const element = document.createElement("span");
+            element.setAttribute("data-tooltip", "inherit");
+            element.textContent = String(value);
+
+            return element;
         }
     };
 
@@ -1728,7 +1733,11 @@ export class ResultView extends ComponentBase<IResultViewProperties> {
             element.setAttribute("data-tooltip", "expand");
         });
 
-        return String(value);
+        const element = document.createElement("span");
+        element.setAttribute("data-tooltip", "inherit");
+        element.textContent = String(value);
+
+        return element;
     };
 
     // istanbul ignore next

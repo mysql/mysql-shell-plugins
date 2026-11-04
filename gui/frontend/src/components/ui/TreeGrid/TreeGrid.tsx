@@ -1042,7 +1042,14 @@ export class TreeGrid extends ComponentBase<ITreeGridProperties> {
         const isClipped = titleElement.scrollWidth > titleElement.clientWidth + 1 ||
             titleElement.scrollHeight > titleElement.clientHeight + 1;
 
-        return isClipped ? (titleElement.textContent ?? "") : "";
+        if (!isClipped || !titleElement.textContent) {
+            return "";
+        }
+
+        const tooltip = document.createElement("div");
+        tooltip.textContent = titleElement.textContent;
+
+        return tooltip.innerHTML;
     };
 
     private static addDefaultHeaderTooltips(columns: ColumnDefinition[]): ColumnDefinition[] {

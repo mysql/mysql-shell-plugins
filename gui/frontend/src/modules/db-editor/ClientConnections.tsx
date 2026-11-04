@@ -1787,7 +1787,7 @@ export class ClientConnections extends ComponentBase<IClientConnectionsPropertie
         }
     };
 
-    private stringFormatter = (cell: CellComponent): string | HTMLElement => {
+    private stringFormatter = (cell: CellComponent): HTMLElement => {
         let element;
         if (cell.getValue() === null) {
             const host = document.createElement("div");
@@ -1798,7 +1798,10 @@ export class ClientConnections extends ComponentBase<IClientConnectionsPropertie
 
             return host;
         } else {
-            return cell.getValue() as string;
+            const element = document.createElement("span");
+            element.textContent = String(cell.getValue());
+
+            return element;
         }
     };
 

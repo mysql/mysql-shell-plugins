@@ -24,7 +24,7 @@
 import svg
 from enum import Enum
 from html import escape as html_escape
-from typing import List, Tuple
+from typing import List, Optional, Tuple
 
 
 def escape_svg_text(value) -> str:
@@ -210,3 +210,132 @@ def make_diamond(x, y, w, h, **kwargs):
         points=[x, y + h / 2, x + w / 2, y, x + w, y + h / 2, x + w / 2, y + h],
         **kwargs,
     )
+
+
+def make_icon(name: str, opacity: Optional[str] = None) -> svg.G:
+    elements: list[svg.Element]
+    if name == "filtericon":
+        elements = [
+            svg.Polygon(
+                points=[
+                    1,
+                    2,
+                    17,
+                    2,
+                    10.5,
+                    7,
+                    10.5,
+                    15,
+                    8.5,
+                    16,
+                    8.5,
+                    8,
+                    1,
+                    2,
+                ],
+                stroke_width=1,
+                stroke="white",
+                fill="transparent",
+            )
+        ]
+    elif name == "sorticon":
+        elements = [
+            svg.Line(
+                x1=0,
+                y1=i * 3.5,
+                x2=i * 3,
+                y2=i * 3.5,
+                stroke_width=2,
+                stroke="white",
+            )
+            for i in range(5)
+        ]
+    elif name == "limiticon":
+        elements = [
+            svg.Rect(
+                x=2,
+                y=2,
+                width=12,
+                height=15,
+                stroke_width=1,
+                stroke="white",
+                fill="transparent",
+            ),
+            svg.Line(x1=15, y1=5, x2=18, y2=5, stroke_width=1, stroke="white"),
+            svg.Line(x1=18, y1=5, x2=18, y2=15, stroke_width=1, stroke="white"),
+            svg.Line(x1=15, y1=15, x2=18, y2=15, stroke_width=1, stroke="white"),
+            svg.Line(x1=8, y1=2, x2=8, y2=17, stroke_width=1, stroke="white"),
+        ]
+        elements += [
+            svg.Line(
+                x1=2,
+                y1=2 + i * 3,
+                x2=14,
+                y2=2 + i * 3,
+                stroke="white",
+                stroke_width=1,
+            )
+            for i in range(5)
+        ]
+    elif name == "aggregateicon":
+        elements = [
+            svg.Path(
+                d=[
+                    svg.M(15, 4),
+                    svg.L(15, 2),
+                    svg.L(3, 2),
+                    svg.L(9, 9),
+                    svg.L(3, 16),
+                    svg.L(15, 16),
+                    svg.L(15, 14),
+                ],
+                stroke_width=2,
+                stroke="white",
+                stroke_linecap="square",
+                stroke_linejoin="miter",
+                fill="transparent",
+            ),
+        ]
+    elif name == "streamicon":
+        elements = [
+            svg.Polygon(
+                points=[
+                    0,
+                    6,
+                    5,
+                    1,
+                    10,
+                    6,
+                    10,
+                    20,
+                    6,
+                    15,
+                    0,
+                    20,
+                ],
+                stroke="white",
+                fill="white",
+            )
+        ]
+    elif name == "windowicon":
+        elements = [
+            svg.Rect(
+                x=3,
+                y=1,
+                width=11,
+                height=15,
+                stroke="white",
+                fill="transparent",
+            ),
+            svg.Rect(
+                x=0,
+                y=6,
+                width=16,
+                height=5,
+                stroke="white",
+                fill="white",
+            ),
+        ]
+    else:
+        elements = []
+    return svg.G(elements=elements, opacity=opacity, class_="ve-explain_icon")

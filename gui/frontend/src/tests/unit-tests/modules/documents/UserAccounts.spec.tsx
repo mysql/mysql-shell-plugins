@@ -23,10 +23,10 @@
  * 51 Franklin St, Fifth Floor, Boston, MA 02110-1301 USA
  */
 
-import { render, fireEvent, waitFor, screen, within } from "@testing-library/preact";
+import { act, render, fireEvent, waitFor, screen, within } from "@testing-library/preact";
 import { existsSync, readFileSync } from "node:fs";
 import { join } from "node:path";
-import { cloneElement, createRef, type VNode } from "preact";
+import { cloneElement, createRef, type RefObject, type VNode } from "preact";
 import { afterEach, beforeEach, describe, it, vi } from "vitest";
 
 import { UserAccounts } from "../../../../modules/db-editor/UserAccounts.js";
@@ -54,6 +54,7 @@ import { requisitions } from "../../../../supplement/Requisitions.js";
 import type { IToolbarItems } from "../../../../modules/db-editor/index.js";
 import type { IMenuItemProperties } from "../../../../components/ui/Menu/MenuItem.js";
 import type { CellComponent, RowComponent } from "tabulator-tables";
+import type { TreeGrid } from "../../../../components/ui/TreeGrid/TreeGrid.js";
 import { uiLayerMock } from "../../__mocks__/UILayerMock.js";
 
 const readFrontendSourceFile = (path: string): string => {
@@ -689,6 +690,39 @@ describe("UserAccounts module", () => {
         expect(hostOpen.querySelector(".codicon-unlock")).toBeTruthy();
     });
 
+    it("renders HTML and entities as literal text in user account cells", async ({ expect }) => {
+        const ref = createRef<UserAccounts>();
+        const { unmount } = render(<UserAccounts
+            ref={ref}
+            toolbarItems={{ navigation: [], execution: [], editor: [], auxiliary: [] }}
+        />);
+        const values = ["<b>alice</b>", '<img src="invalid:" onerror="void 0">',
+            '<svg onload="void 0"></svg>', "&lt;alice&gt; &amp;", ""];
+        const grid = getPrivate<RefObject<TreeGrid>>(ref.current!, "userAccountsGridRef").current!;
+        await grid.table;
+
+        await act(() => {
+            ref.current!.setState({ rows: values.map((value, index) => {
+                return baseRow({ id: String(index), user: value, host: value, authenticationPlugins: [value] });
+            }) });
+        });
+
+        await waitFor(() => {
+            expect(grid.getRows()).toHaveLength(values.length);
+        });
+        grid.getRows().forEach((row, index) => {
+            ["user", "host", "authenticationPlugins"].forEach((field) => {
+                const cell = row.getCell(field);
+                const element = cell.getElement();
+                expect(element.textContent).toBe(values[index]);
+                expect(element.querySelector("b, img, svg")).toBeNull();
+                expect(cell.getValue()).toEqual(field === "authenticationPlugins" ? [values[index]] : values[index]);
+            });
+        });
+
+        unmount();
+    });
+
     it("account formatters split user name and host matcher", ({ expect }) => {
         const ref = createRef<UserAccounts>();
         const toolbarItems: IToolbarItems = {
@@ -698,11 +732,11 @@ describe("UserAccounts module", () => {
         const instance = ref.current!;
         const row = baseRow({ user: "myuser", host: "%" });
         const cell = makeCell(row);
-        const userNameFormatter = getPrivate<(cell: CellComponent) => string>(instance, "userNameFormatter");
-        const hostMatcherFormatter = getPrivate<(cell: CellComponent) => string>(instance, "hostMatcherFormatter");
+        const userNameFormatter = getPrivate<(cell: CellComponent) => HTMLElement>(instance, "userNameFormatter");
+        const hostMatcherFormatter = getPrivate<(cell: CellComponent) => HTMLElement>(instance, "hostMatcherFormatter");
 
-        expect(userNameFormatter(cell)).toBe("myuser");
-        expect(hostMatcherFormatter(cell)).toBe("%");
+        expect(userNameFormatter(cell).textContent).toBe("myuser");
+        expect(hostMatcherFormatter(cell).textContent).toBe("%");
     });
 
     it("shows additional authentication factors in the type column", ({ expect }) => {
@@ -711,12 +745,12 @@ describe("UserAccounts module", () => {
             navigation: [], execution: [], editor: [], auxiliary: [],
         };
         render(<UserAccounts ref={ref} toolbarItems={toolbarItems} />);
-        const formatter = getPrivate<(cell: CellComponent) => HTMLElement | string>(
+        const formatter = getPrivate<(cell: CellComponent) => HTMLElement>(
             ref.current!, "authenticationPluginFormatter");
 
         const singleFactorRow = baseRow();
         singleFactorRow.authenticationPlugins = ["caching_sha2_password"];
-        expect(formatter(makeCell(singleFactorRow))).toBe("caching_sha2_password");
+        expect(formatter(makeCell(singleFactorRow)).textContent).toBe("caching_sha2_password");
         const secondFactorRow = baseRow();
         secondFactorRow.authenticationPlugins = ["mysql_native_password", "auth_socket"];
         const secondFactor = ensureElement(formatter(makeCell(secondFactorRow)));

@@ -36,6 +36,15 @@ import { Settings } from "../../../../../supplement/Settings/Settings.js";
 import * as helpers from "../../../../../utilities/helpers.js";
 import { createResultSet, nextProcessTick, nextRunLoop } from "../../../test-helpers.js";
 
+// jsdom does not implement setHTML; the native sanitizer is exercised by the Electron tests.
+vi.mock("../../../../../components/ResultView/VisualExplainSvg.js", () => {
+    return {
+        createVisualExplainSvg: (source: string): Element => {
+            return new DOMParser().parseFromString(source, "image/svg+xml").documentElement;
+        },
+    };
+});
+
 const handleResultToggle = (_?: IResultSet) => { /**/ };
 const toggleOptions: IResultTabViewToggleOptions = {
     showMaximizeButton: "never",
@@ -488,7 +497,7 @@ describe("Result Tabview Tests", (): void => {
             current: { cancelCellEditingForDiscard },
         });
 
-        const button = container.querySelector("#rollbackButton")!;
+        const button = container.querySelector<HTMLElement>("#rollbackButton")!;
         expect(button.classList.contains("disabled")).toBe(false);
 
         button.click();
@@ -533,11 +542,11 @@ describe("Result Tabview Tests", (): void => {
         const commitPromise = new Promise<void>((resolve) => {
             commitResolve = resolve;
         });
-        const onCommitChanges = vi.fn(async (_resultSet: IResultSet, _updateSql: string[]) => {
+        const onCommitChanges = vi.fn((_resultSet: IResultSet, _updateSql: string[]) => {
             calls.push("commit");
             commitResolve?.();
 
-            return { affectedRows: 1, errors: [] };
+            return Promise.resolve({ affectedRows: 1, errors: [] });
         });
         const viewRef = createRef<ResultTabView>();
         const { container, unmount } = render(
@@ -565,7 +574,7 @@ describe("Result Tabview Tests", (): void => {
             current: { finishCellEditingForCommit },
         });
 
-        const button = container.querySelector("#applyButton")!;
+        const button = container.querySelector<HTMLElement>("#applyButton")!;
         expect(button.classList.contains("disabled")).toBe(false);
 
         button.click();
@@ -671,7 +680,7 @@ describe("Result Tabview Tests", (): void => {
             />,
         );
 
-        expect(container.querySelector(".imageResultViewImage")).toBeTruthy();
+        expect(container.querySelector<HTMLElement>(".imageResultViewImage")).toBeTruthy();
         expect(container.querySelector("#viewStyleDropDown")).toBeFalsy();
         expect(container.textContent).toContain("Visual Explain");
 
@@ -712,11 +721,11 @@ describe("Result Tabview Tests", (): void => {
             />,
         );
 
-        const imageResultView = container.querySelector(".imageResultView") as HTMLDivElement;
+        const imageResultView = container.querySelector<HTMLElement>(".imageResultView")!;
         Object.defineProperty(imageResultView, "scrollWidth", { configurable: true, value: 1000 });
         Object.defineProperty(imageResultView, "clientWidth", { configurable: true, value: 250 });
 
-        fireEvent.load(container.querySelector(".imageResultViewImage")!);
+        fireEvent.load(container.querySelector<HTMLElement>(".imageResultViewImage")!);
 
         expect(imageResultView.scrollLeft).toBe(750);
 
@@ -756,8 +765,8 @@ describe("Result Tabview Tests", (): void => {
             />,
         );
 
-        const imageResultView = container.querySelector(".imageResultView") as HTMLDivElement;
-        const image = container.querySelector(".imageResultViewImage") as HTMLImageElement;
+        const imageResultView = container.querySelector<HTMLElement>(".imageResultView")!;
+        const image = container.querySelector<HTMLElement>(".imageResultViewImage")!;
         Object.defineProperty(imageResultView, "scrollWidth", { configurable: true, value: 500 });
         Object.defineProperty(imageResultView, "scrollHeight", { configurable: true, value: 300 });
         Object.defineProperty(imageResultView, "clientWidth", { configurable: true, value: 500 });
@@ -768,8 +777,8 @@ describe("Result Tabview Tests", (): void => {
         fireEvent.load(image);
         await nextRunLoop();
 
-        const minimap = container.querySelector(".imageResultViewMinimap") as HTMLDivElement;
-        const viewport = container.querySelector(".imageResultViewMinimapViewport") as HTMLDivElement;
+        const minimap = container.querySelector<HTMLElement>(".imageResultViewMinimap")!;
+        const viewport = container.querySelector<HTMLElement>(".imageResultViewMinimapViewport")!;
         expect(minimap).toBeTruthy();
         expect(viewport.style.width).toBe(minimap.style.width);
         expect(viewport.style.height).toBe(minimap.style.height);
@@ -811,8 +820,8 @@ describe("Result Tabview Tests", (): void => {
             />,
         );
 
-        const imageResultView = container.querySelector(".imageResultView") as HTMLDivElement;
-        const image = container.querySelector(".imageResultViewImage") as HTMLImageElement;
+        const imageResultView = container.querySelector<HTMLElement>(".imageResultView")!;
+        const image = container.querySelector<HTMLElement>(".imageResultViewImage")!;
         Object.defineProperty(imageResultView, "scrollWidth", { configurable: true, value: 1000 });
         Object.defineProperty(imageResultView, "scrollHeight", { configurable: true, value: 400 });
         Object.defineProperty(imageResultView, "clientWidth", { configurable: true, value: 250 });
@@ -823,8 +832,8 @@ describe("Result Tabview Tests", (): void => {
         fireEvent.load(image);
         await nextRunLoop();
 
-        const minimap = container.querySelector(".imageResultViewMinimap") as HTMLDivElement;
-        const viewport = container.querySelector(".imageResultViewMinimapViewport") as HTMLDivElement;
+        const minimap = container.querySelector<HTMLElement>(".imageResultViewMinimap")!;
+        const viewport = container.querySelector<HTMLElement>(".imageResultViewMinimapViewport")!;
         expect(imageResultView.scrollLeft).toBe(750);
         expect(minimap.style.left).toBe("762px");
         expect(Number.parseFloat(minimap.style.left) - imageResultView.scrollLeft).toBe(12);
@@ -866,8 +875,8 @@ describe("Result Tabview Tests", (): void => {
             />,
         );
 
-        const imageResultView = container.querySelector(".imageResultView") as HTMLDivElement;
-        const image = container.querySelector(".imageResultViewImage") as HTMLImageElement;
+        const imageResultView = container.querySelector<HTMLElement>(".imageResultView")!;
+        const image = container.querySelector<HTMLElement>(".imageResultViewImage")!;
         Object.defineProperty(imageResultView, "scrollWidth", { configurable: true, value: 1000 });
         Object.defineProperty(imageResultView, "scrollHeight", { configurable: true, value: 400 });
         Object.defineProperty(imageResultView, "clientWidth", { configurable: true, value: 250 });
@@ -878,7 +887,7 @@ describe("Result Tabview Tests", (): void => {
         fireEvent.load(image);
         await nextRunLoop();
 
-        const minimap = container.querySelector(".imageResultViewMinimap") as HTMLDivElement;
+        const minimap = container.querySelector<HTMLElement>(".imageResultViewMinimap")!;
         expect(minimap).toBeTruthy();
         Object.defineProperty(minimap, "getBoundingClientRect", {
             configurable: true,
@@ -923,9 +932,14 @@ describe("Result Tabview Tests", (): void => {
                         image: {
                             mimeType: "image/svg+xml",
                             data: `<svg xmlns="http://www.w3.org/2000/svg" width="1000" height="400">
-                                <g data-estimated_total_cost="0.25"><rect class="box_body" width="100" height="50" /></g>
-                                <g data-estimated_total_cost="100" data-operation="Index lookup on actor using idx_actor_last_name" data-table_name="sakila.actor" data-index_name="idx_actor_last_name" data-access_type="index">
-                                    <rect class="box_body" width="100" height="50" />
+                                <g data-estimated_total_cost="0.25">
+                                    <rect class="ve-box_body" width="100" height="50" />
+                                </g>
+                                <g data-estimated_total_cost="100"
+                                    data-operation="Index lookup on actor using idx_actor_last_name"
+                                    data-table_name="sakila.actor" data-index_name="idx_actor_last_name"
+                                    data-access_type="index">
+                                    <rect class="ve-box_body" width="100" height="50" />
                                 </g>
                             </svg>`,
                             caption: "Visual Explain",
@@ -944,8 +958,8 @@ describe("Result Tabview Tests", (): void => {
             />,
         );
 
-        const imageResultView = container.querySelector(".imageResultView") as HTMLDivElement;
-        const image = container.querySelector(".imageResultViewImage") as HTMLImageElement;
+        const imageResultView = container.querySelector<HTMLElement>(".imageResultView")!;
+        const image = container.querySelector<HTMLElement>(".imageResultViewImage")!;
         Object.defineProperty(imageResultView, "scrollWidth", { configurable: true, value: 1000 });
         Object.defineProperty(imageResultView, "scrollHeight", { configurable: true, value: 400 });
         Object.defineProperty(imageResultView, "clientWidth", { configurable: true, value: 250 });
@@ -956,7 +970,7 @@ describe("Result Tabview Tests", (): void => {
         fireEvent.load(image);
         await nextRunLoop();
 
-        const minimapImage = container.querySelector(".imageResultViewMinimapImage") as HTMLImageElement;
+        const minimapImage = container.querySelector(".imageResultViewMinimapImage")!;
         const minimapSvg = decodeDataUriPayload(minimapImage.getAttribute("src")!);
         expect(minimapSvg).toContain("data-estimated_total_cost=\"0.25\"");
         expect(minimapSvg).toContain("data-estimated_total_cost=\"100\"");
@@ -965,22 +979,23 @@ describe("Result Tabview Tests", (): void => {
         expect(minimapSvg).not.toContain("fill=\"#f0f0f0\"");
         expect(minimapSvg).not.toContain("<title>");
         expect(minimapSvg).not.toContain("data-color_for_cost");
-        const gradient = container.querySelector(".imageResultViewMinimapHeatmapGradient") as HTMLDivElement;
+        const gradient = container.querySelector<HTMLElement>(".imageResultViewMinimapHeatmapGradient")!;
         expect(gradient).toBeTruthy();
         expect(gradient.style.background).toContain("#2dc937");
         expect(gradient.style.background).toContain("#641220");
         const annotatedNode = container.querySelector(
             ".imageResultViewSvg [data-estimated_total_cost=\"100\"]",
-        ) as SVGGElement;
+        )!;
         expect(annotatedNode.getAttribute("data-tooltip")).toBe(
             "Index lookup on actor using idx_actor_last_name\n\n"
-            + "Estimated Total Cost: 100\nAccess Type: index\nTable Name: sakila.actor\nIndex Name: idx_actor_last_name",
+            + "Estimated Total Cost: 100\nAccess Type: index\n"
+            + "Table Name: sakila.actor\nIndex Name: idx_actor_last_name",
         );
         expect(annotatedNode.querySelector("rect")?.getAttribute("data-tooltip")).toBe("inherit");
-        const legend = container.querySelector(".imageResultViewMinimapHeatmapLegend") as HTMLDivElement;
+        const legend = container.querySelector(".imageResultViewMinimapHeatmapLegend")!;
         expect(legend.firstElementChild?.classList.contains("imageResultViewMinimapHeatmapCaption")).toBe(true);
         expect(legend.firstElementChild?.textContent).toBe("Total est. cost");
-        const labels = container.querySelector(".imageResultViewMinimapHeatmapLabels") as HTMLDivElement;
+        const labels = container.querySelector(".imageResultViewMinimapHeatmapLabels")!;
         expect(labels.textContent).toBe("0100");
 
         unmount();
@@ -1019,8 +1034,8 @@ describe("Result Tabview Tests", (): void => {
             />,
         );
 
-        const imageResultView = container.querySelector(".imageResultView") as HTMLDivElement;
-        const image = container.querySelector(".imageResultViewImage") as HTMLImageElement;
+        const imageResultView = container.querySelector<HTMLElement>(".imageResultView")!;
+        const image = container.querySelector<HTMLElement>(".imageResultViewImage")!;
         Object.defineProperty(imageResultView, "scrollWidth", { configurable: true, value: 1000 });
         Object.defineProperty(imageResultView, "scrollHeight", { configurable: true, value: 400 });
         Object.defineProperty(imageResultView, "clientWidth", { configurable: true, value: 500 });
@@ -1031,7 +1046,7 @@ describe("Result Tabview Tests", (): void => {
         fireEvent.load(image);
         await nextRunLoop();
 
-        const minimap = container.querySelector(".imageResultViewMinimap") as HTMLDivElement;
+        const minimap = container.querySelector<HTMLElement>(".imageResultViewMinimap")!;
         expect(minimap.style.left).toBe("12px");
         expect(minimap.style.top).toBe("12px");
 
@@ -1079,8 +1094,8 @@ describe("Result Tabview Tests", (): void => {
             />,
         );
 
-        const imageResultView = container.querySelector(".imageResultView") as HTMLDivElement;
-        const image = container.querySelector(".imageResultViewImage") as HTMLImageElement;
+        const imageResultView = container.querySelector<HTMLElement>(".imageResultView")!;
+        const image = container.querySelector<HTMLElement>(".imageResultViewImage")!;
         Object.defineProperty(imageResultView, "scrollWidth", { configurable: true, value: 1000 });
         Object.defineProperty(imageResultView, "scrollHeight", { configurable: true, value: 400 });
         Object.defineProperty(imageResultView, "clientWidth", { configurable: true, value: 500 });
@@ -1143,8 +1158,8 @@ describe("Result Tabview Tests", (): void => {
             />,
         );
 
-        const imageResultView = container.querySelector(".imageResultView") as HTMLDivElement;
-        const image = container.querySelector(".imageResultViewImage") as HTMLImageElement;
+        const imageResultView = container.querySelector<HTMLElement>(".imageResultView")!;
+        const image = container.querySelector<HTMLElement>(".imageResultViewImage")!;
         Object.defineProperty(imageResultView, "scrollWidth", { configurable: true, value: 1000 });
         Object.defineProperty(imageResultView, "scrollHeight", { configurable: true, value: 400 });
         Object.defineProperty(imageResultView, "clientWidth", { configurable: true, value: 500 });
@@ -1166,18 +1181,18 @@ describe("Result Tabview Tests", (): void => {
             await nextRunLoop();
         };
 
-        expect(container.querySelector(".imageResultViewMinimap")).toBeTruthy();
+        expect(container.querySelector<HTMLElement>(".imageResultViewMinimap")).toBeTruthy();
         expect(container.querySelector("#visualExplainMinimapButton")).toBeNull();
 
         await toggleMinimapFromMenu();
 
-        expect(container.querySelector(".imageResultViewMinimap")).toBeFalsy();
+        expect(container.querySelector<HTMLElement>(".imageResultViewMinimap")).toBeFalsy();
         expect(resultSet.image?.showMinimap).toBe(false);
         expect(onImageResultOptionsChange).not.toHaveBeenCalled();
 
         await toggleMinimapFromMenu();
 
-        expect(container.querySelector(".imageResultViewMinimap")).toBeTruthy();
+        expect(container.querySelector<HTMLElement>(".imageResultViewMinimap")).toBeTruthy();
         expect(resultSet.image?.showMinimap).toBe(true);
         expect(onImageResultOptionsChange).not.toHaveBeenCalled();
 
@@ -1221,11 +1236,11 @@ describe("Result Tabview Tests", (): void => {
             />,
         );
 
-        const imageResultView = container.querySelector(".imageResultView") as HTMLDivElement;
-        const image = container.querySelector(".imageResultViewImage") as HTMLImageElement;
-        const zoomOutButton = container.querySelector("#visualExplainZoomOutButton") as HTMLButtonElement;
-        const resetZoomButton = container.querySelector("#visualExplainResetZoomButton") as HTMLButtonElement;
-        const zoomInButton = container.querySelector("#visualExplainZoomInButton") as HTMLButtonElement;
+        const imageResultView = container.querySelector<HTMLElement>(".imageResultView")!;
+        const image = container.querySelector<HTMLElement>(".imageResultViewImage")!;
+        const zoomOutButton = container.querySelector("#visualExplainZoomOutButton")!;
+        const resetZoomButton = container.querySelector("#visualExplainResetZoomButton")!;
+        const zoomInButton = container.querySelector("#visualExplainZoomInButton")!;
         Object.defineProperty(imageResultView, "scrollWidth", { configurable: true, value: 1000 });
         Object.defineProperty(imageResultView, "scrollHeight", { configurable: true, value: 400 });
         Object.defineProperty(imageResultView, "clientWidth", { configurable: true, value: 500 });
@@ -1242,21 +1257,24 @@ describe("Result Tabview Tests", (): void => {
         expect(zoomOutButton.classList.contains("disabled")).toBe(false);
         expect(resetZoomButton.classList.contains("disabled")).toBe(true);
         expect(zoomInButton.classList.contains("disabled")).toBe(false);
-        expect((container.querySelector(".imageResultViewMinimapViewport") as HTMLDivElement).style.width).toBe("110px");
+        expect(container.querySelector<HTMLElement>(".imageResultViewMinimapViewport")!.style.width)
+            .toBe("110px");
 
         fireEvent.click(zoomInButton);
         await nextRunLoop();
 
         expect(resultSet.image?.zoom).toBe(1.25);
         expect(resetZoomButton.classList.contains("disabled")).toBe(false);
-        expect((container.querySelector(".imageResultViewMinimapViewport") as HTMLDivElement).style.width).toBe("88px");
+        expect(container.querySelector<HTMLElement>(".imageResultViewMinimapViewport")!.style.width)
+            .toBe("88px");
 
         fireEvent.click(resetZoomButton);
         await nextRunLoop();
 
         expect(resultSet.image?.zoom).toBe(1);
         expect(resetZoomButton.classList.contains("disabled")).toBe(true);
-        expect((container.querySelector(".imageResultViewMinimapViewport") as HTMLDivElement).style.width).toBe("110px");
+        expect(container.querySelector<HTMLElement>(".imageResultViewMinimapViewport")!.style.width)
+            .toBe("110px");
 
         resultSet.image!.zoom = 0.25;
         fireEvent.click(zoomOutButton);

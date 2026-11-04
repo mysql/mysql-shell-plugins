@@ -1873,7 +1873,7 @@ export class LakehouseNavigator extends ComponentBase<ILakehouseNavigatorPropert
     };
 
     private schemasTreeGridColumnFormatter = (cell: CellComponent, formatterParams: {},
-        onRendered: EmptyCallback): string | HTMLElement => {
+        onRendered: EmptyCallback): HTMLElement => {
         const schemaName = (cell.getData() as { schemaName: string; }).schemaName;
 
         onRendered(() => {
@@ -1881,7 +1881,10 @@ export class LakehouseNavigator extends ComponentBase<ILakehouseNavigatorPropert
             element.classList.add("tableField", "schemaNameField");
         });
 
-        return schemaName;
+        const element = document.createElement("span");
+        element.textContent = schemaName;
+
+        return element;
     };
 
     private tablesTreeGridRowFormatter = (row: RowComponent): void => {
@@ -1897,7 +1900,7 @@ export class LakehouseNavigator extends ComponentBase<ILakehouseNavigatorPropert
     };
 
     private tablesTreeGridColumnFormatter = (cell: CellComponent, formatterParams: {},
-        onRendered: EmptyCallback): string | HTMLElement => {
+        onRendered: EmptyCallback): HTMLElement => {
         const cellData = cell.getData() as ILakehouseTable;
         const field = cell.getColumn().getField();
 
@@ -1981,12 +1984,13 @@ export class LakehouseNavigator extends ComponentBase<ILakehouseNavigatorPropert
                         style={{ backgroundPosition: cellData.progress * -1.5 }} />
                 }
             </>;
-            render(content, host);
-
-            return host;
         } else {
-            return caption;
+            content = lbl;
         }
+
+        render(content, host);
+
+        return host;
     };
 
     private taskTreeGridRowFormatter = (row: RowComponent): void => {

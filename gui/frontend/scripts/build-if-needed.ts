@@ -49,6 +49,8 @@ const buildInputs = [
     join(frontEndFolder, "src", "vite-env.d.ts"),
     join(shellPluginsFolder, "mrs_plugin", "grammar"),
     join(shellPluginsFolder, "mrs_plugin", "sdk", "typescript", "MrsBaseClasses.ts"),
+    join(shellPluginsFolder, "util_plugin", "visual", "explain.css"),
+    join(shellPluginsFolder, "util_plugin", "visual", "explain-dark.css"),
 ];
 
 const withMaps = argv.includes("--with-maps");

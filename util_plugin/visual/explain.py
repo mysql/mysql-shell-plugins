@@ -26,6 +26,7 @@ import svg
 from typing import Optional, List, Union, Tuple
 import typing
 from textwrap import dedent
+from pathlib import Path
 import math
 import re
 from mysqlsh import mysql  # type: ignore
@@ -52,241 +53,8 @@ from .svg_utils import (
     make_varrow,
 )
 
-k_svg_style = """
-.caption { font: 10px sans-serif; text-anchor: start; alignment-baseline: bottom; fill: #aaa; stroke: transparent; }
-
-.title { font: 11px sans-serif; text-anchor: start; alignment-baseline: bottom; fill: #fff; stroke: transparent; }
-.access_type_text { font-size: 10px; font-style: italic; }
-.source_table_name { font-weight: bold; }
-.text { font: 11px sans-serif; text-anchor: start; alignment-baseline: bottom; fill: #555; stroke: transparent; }
-.subtext { font: 11px sans-serif; text-anchor: start; alignment-baseline: bottom; fill: #555; stroke: transparent; }
-.code_text { font: 10px monospace; text-anchor: start; alignment-baseline: bottom; fill: #555; stroke: transparent; }
-
-.bold_text { font: bold 11px sans-serif; text-anchor: start; alignment-baseline: bottom; fill: #555; stroke: transparent; }
-
-.join_text { font: bold 11px sans-serif; text-anchor: middle; alignment-baseline: bottom; fill: #fff; stroke: transparent; }
-.join_access_type_text { font: bold italic 10px sans-serif; text-anchor: middle; alignment-baseline: bottom; fill: #fff; stroke: transparent; }
-.join_subtext { font: 11px sans-serif; text-anchor: middle; alignment-baseline: bottom; fill: #444; stroke: transparent; }
-.bold_join_subtext { font: bold 11px sans-serif; text-anchor: middle; alignment-baseline: bottom; fill: #444; stroke: transparent; }
-
-.subheading { stroke: #f8f8f8; fill: #f0f0f0; }
-.subheading_text { font: italic 9px sans-serif; text-anchor: start; alignment-baseline: bottom; fill: #444; stroke: transparent; }
-.description { stroke: #f0f0f0; fill: #f0f0f0; }
-.description_text { font: 9px sans-serif; text-anchor: start; alignment-baseline: bottom; fill: #888; stroke: transparent; }
-
-.box_body { fill: #fff; stroke: #ccc; }
-.box_content {}
-
-.query_box { fill: #fff; }
-
-.cost_box { stroke: #f0f0f0; fill: #f8f8f8; rx: 2; }
-.subquery_heading { fill: #eee; stroke: #eee; rx: 2; }
-.subquery_text { font: 10px sans-serif; text-anchor: start; alignment-baseline: bottom; fill: #555; stroke: transparent; }
-.subquery_box { fill: transparent; stroke: #aaa; rx: 2; stroke-dasharray: 4,2; }
-
-.total_rows_text { font: 11px sans-serif; text-anchor: start; alignment-baseline: bottom; }
-.total_rows_text_v { font: 11px sans-serif; writing-mode: tb; text-anchor: end; alignment-baseline: bottom; }
-.total_rows_text_vflip { font: 11px sans-serif; writing-mode: tb; text-anchor: start; alignment-baseline: bottom; }
-
-.join_phase { font: 10px sans-serif; text-anchor: end; alignment-baseline: bottom; fill: #aaa; stroke: transparent; }
-
-/* sql */
-.identifier { fill: #444; font: 10px monospace; text-anchor: start; alignment-baseline: bottom; }
-.comment { fill: #aaa; font: 10px monospace; text-anchor: start; alignment-baseline: bottom; }
-.string { fill: #a64; font: 10px monospace; text-anchor: start; alignment-baseline: bottom; }
-.number { fill: #266; font: 10px monospace; text-anchor: start; alignment-baseline: bottom; }
-.keyword { fill: #48d; font: 10px monospace; text-anchor: start; alignment-baseline: bottom; }
-.operator { fill: #c94; font: 10px monospace; text-anchor: start; alignment-baseline: bottom; }
-
-/* index access types */
-.index_index_lookup { stroke: #88cc88; fill: #77cc77; }
-.index_index_scan { stroke: #a62; fill: #e84; }
-.index_index_range_scan { stroke: #ba5; fill: #ec5; }
-.index_pushed_join_ref { stroke: #eecc88; fill: #5cb; }
-.index_multi_range_read { stroke: #888822; fill: #ec5; }
-.index_index_skip_scan { stroke: #a62; fill: #e84; }
-.index_group_index_skip_scan { stroke: #a62; fill: #e84; }
-.index_dynamic_index_range_scan { stroke: #888822; fill: #ec5; }
-
-.index_text { font: bold 11px sans-serif; text-anchor: start; alignment-baseline: middle; }
-.index_subtext { font: 11px sans-serif; text-anchor: start; alignment-baseline: middle; }
-
-/* other source types */
-.source { stroke: #444444; fill: #cccccc; }
-.source_text { font: bold 11px sans-serif; text-anchor: start; alignment-baseline: middle; }
-.source_subtext { font: 11px sans-serif; text-anchor: start; alignment-baseline: middle; }
-.source_subtext2 { font:  9px sans-serif; text-anchor: start; alignment-baseline: middle; }
-
-.materialize_information_schema { stroke: #8899aa; fill: #88ccee; }
-
-.rows_fetched_before_execution { stroke: #8899aa; fill: #8ad; }
-.rows_fetched_before_execution_text { font: bold 11px sans-serif; }
-
-.zero_rows { stroke: #888; fill: #aaa; }
-
-/* join types */
-.nested_loop { fill: #c69; }
-.nested_loop_text { fill: #222222; font: bold 11px sans-serif; text-anchor: middle; alignment-baseline: middle; }
-
-.hash { fill: #9cc; }
-.hash_text { fill: #222222; font: bold 11px sans-serif; text-anchor: middle; alignment-baseline: middle; }
-
-.batch_key_access { fill: #bbeeee; }
-.batch_key_access_text { fill: #222222; font: bold 11px sans-serif; text-anchor: middle; alignment-baseline: middle; }
-
-/* operation types */
-.filter { stroke: #aaaa44; fill: #cca; }
-.sort { stroke: #aaaa44; fill: #cca; }
-.limit { stroke: #aaaa44; fill: #cca; }
-.window { stroke: #aaaa44; fill: #cca; }
-.aggregate { stroke: #aaaa44; fill: #cca; }
-.append { stroke: #aaaa44; fill: #cca; }
-.temp_table_aggregate { stroke: #aaaa44; fill: #cca; }
-.temp_table_aggregate_text { font: bold 11px sans-serif; text-anchor: start; alignment-baseline: bottom; fill: #555555; }
-.stream { stroke: #aaaa44; fill: #cca; }
-.remove_duplicates_from_groups { stroke: #aaaa44; fill: #cca; }
-.remove_duplicates_from_groups_text { font: bold 11px sans-serif; text-anchor: start; alignment-baseline: bottom; fill: #555555; }
-
-.operation_text { font: bold 11px sans-serif; text-anchor: start; alignment-baseline: bottom; fill: #555555; }
-.operation_subtext { font: 11px sans-serif; text-anchor: start; alignment-baseline: bottom; fill: #555555; }
-.operation_subtext2 { font: 9px sans-serif; text-anchor: start; alignment-baseline: bottom; fill: #555555; }
-
-/* materialize */
-.materialize { stroke: #a9c; fill: #98d;  }
-
-.materialize_text { font: bold 11px sans-serif; text-anchor: start; alignment-baseline: bottom; fill: #555555; }
-.materialize_subtext { font: 11px sans-serif; text-anchor: start; alignment-baseline: bottom; fill: #555555; }
-
-/* update types */
-.update { stroke: #44f; fill: #44f; }
-.insert { stroke: #44a; fill: #44a; }
-.insert_values { stroke: #44a; fill: #44a; }
-.replace_values { stroke: #4a4; fill: #4a4; }
-.delete_rows { stroke: #a44; stroke-width: 2; fill: #a44; }
-
-.update_body { fill: #eee; stroke: #ccc; }
-.update_text { font: bold 11px sans-serif; text-anchor: start; alignment-baseline: middle; }
-
-/* badges */
-.badge_text { font: 8px sans-serif; text-anchor: middle; alignment-baseline: bottom; fill: #fff; }
-.badge { fill: #555; rx:5; stroke-width: 0; }
-.engine_badge { fill: #2F6F89; rx:5; stroke-width: 0; }
-
-/* other */
-.table { stroke: #b77; fill: #d88; }
-.table_secondary { stroke: #6aa; fill: #7cc; }
-
-.table_frame { stroke: #bbbbbb; fill: transparent; }
-.subquery_frame { stroke: #bbbbbb; fill: transparent; }
-
-.result { stroke: #a0a0a0; fill: #aaaaaa; rx: 3; }
-.result_head { stroke: #a0a0a0; fill: #888888; rx:3; }
-.result_text { font: bold 11px sans-serif; fill: #eeeeee; text-anchor: middle; alignment-baseline: middle; }
-
-.arrow { stroke: transparent; fill: #aaa; }
-"""
-
-k_svg_dark_style = k_svg_style + """
-
-/* dark mode overrides */
-svg { color-scheme: dark; }
-
-.caption { fill: #8b9bb0; }
-
-.title { fill: #f8fafc; }
-.text, .subtext, .code_text, .bold_text { fill: #d6deea; }
-.join_subtext, .bold_join_subtext { fill: #d6deea; }
-
-.subheading { stroke: #334155; fill: #1f2937; }
-.subheading_text { fill: #d6deea; }
-.description { stroke: #334155; fill: #172033; }
-.description_text { fill: #9aa8bd; }
-
-.box_body { fill: #172033; stroke: #475569; }
-.box_header { stroke: #0b122030; }
-.query_box { fill: #0f172a; }
-.cost_box { stroke: #334155; fill: #0f172a; }
-.subquery_heading { fill: #263244; stroke: #334155; }
-.subquery_text { fill: #d6deea; }
-.subquery_box { stroke: #64748b; }
-
-.total_rows_text,
-.total_rows_text_v,
-.total_rows_text_vflip,
-.join_phase { fill: #94a3b8; }
-
-/* sql */
-.identifier { fill: #cbd5e1; }
-.comment { fill: #7f8ea3; }
-.string { fill: #f0b47d; }
-.number { fill: #75d6d0; }
-.keyword { fill: #8ab4ff; }
-.operator { fill: #e8c77b; }
-
-/* index access types */
-.index_index_lookup { fill: #3f8f5f; stroke: #74c69d; }
-.index_index_scan { fill: #d68a4a; stroke: #8f532b; }
-.index_index_range_scan { fill: #d8b85c; stroke: #826d22; }
-.index_pushed_join_ref { fill: #cfae61; stroke: #31826f; }
-.index_multi_range_read { fill: #c1b64c; stroke: #776b20; }
-.index_index_skip_scan { fill: #d68a4a; stroke: #8f532b; }
-.index_group_index_skip_scan { fill: #d68a4a; stroke: #8f532b; }
-.index_dynamic_index_range_scan { fill: #c1b64c; stroke: #776b20; }
-
-.index_text, .index_subtext,
-.source_text, .source_subtext, .source_subtext2,
-.rows_fetched_before_execution_text { fill: #f1f5f9; }
-
-/* other source types */
-.source { stroke: #94a3b8; fill: #334155; }
-.materialize_information_schema { stroke: #5ea1bf; fill: #315d72; }
-.rows_fetched_before_execution { stroke: #6b9abc; fill: #315d72; }
-.zero_rows { stroke: #9ca3af; fill: #4b5563; }
-
-/* join types */
-.nested_loop { fill: #8a4770; }
-.nested_loop_text, .hash_text, .batch_key_access_text { fill: #f8fafc; }
-.hash { fill: #407d84; }
-.batch_key_access { fill: #3a6f78; }
-
-/* operation types */
-.filter, .sort, .limit, .window, .aggregate, .append,
-.temp_table_aggregate, .stream, .remove_duplicates_from_groups {
-    stroke: #b8a64e;
-    fill: #4d4828;
-}
-.temp_table_aggregate_text,
-.remove_duplicates_from_groups_text,
-.operation_text,
-.operation_subtext,
-.operation_subtext2 { fill: #f1f5f9; }
-
-/* materialize */
-.materialize { stroke: #b087d7; fill: #604d82; }
-.materialize_text, .materialize_subtext { fill: #f1f5f9; }
-
-/* update types */
-.update { stroke: #7aa2ff; fill: #415ea8; }
-.insert { stroke: #7aa2ff; fill: #415ea8; }
-.insert_values { stroke: #7aa2ff; fill: #415ea8; }
-.replace_values { stroke: #70c17c; fill: #437849; }
-.delete_rows { stroke: #dc7373; fill: #8e3f3f; }
-.update_body { fill: #172033; stroke: #475569; }
-.update_text { fill: #f1f5f9; }
-
-/* badges */
-.badge { fill: #475569; }
-.engine_badge { fill: #3b7c97; }
-
-/* other */
-.table { stroke: #dc7373; fill: #744149; }
-.table_secondary { stroke: #72c7cf; fill: #346f75; }
-.table_frame, .subquery_frame { stroke: #64748b; }
-.result { stroke: #64748b30; fill: #475569; }
-.result_head { stroke: #64748b30; fill: #334155; }
-
-.arrow { fill: #7f8ea3; }
-"""
+k_svg_style = Path(__file__).with_name("explain.css").read_text(encoding="utf-8")
+k_svg_dark_style = k_svg_style + Path(__file__).with_name("explain-dark.css").read_text(encoding="utf-8")
 
 def warn(*args):
     print(*args)
@@ -341,27 +109,27 @@ def format_rows(n, compact=False) -> str:
 
 def token_type_format(token_type: str) -> dict:
     if token_type == "IDENTIFIER" or token_type == "BACK_TICK_QUOTED_ID":
-        return {"class_": ["identifier", "code"]}
+        return {"class_": ["ve-identifier", "ve-code"]}
     elif token_type == "BLOCK_COMMENT" or token_type == "DASHDASH_COMMENT":
-        return {"class_": ["comment", "code"]}
+        return {"class_": ["ve-comment", "ve-code"]}
     elif token_type == "DOUBLE_QUOTED_TEXT" or token_type == "SINGLE_QUOTED_TEXT":
-        return {"class_": ["string", "code"]}
+        return {"class_": ["ve-string", "ve-code"]}
     elif token_type.endswith("_NUMBER"):
-        return {"class_": ["number", "code"]}
+        return {"class_": ["ve-number", "ve-code"]}
     elif token_type == ("OPEN_PAR_SYMBOL", "CLOSE_PAR_SYMBOL"):
-        return {"class_": ["operator", "code"]}
+        return {"class_": ["ve-operator", "ve-code"]}
     elif token_type.endswith("_OPERATOR"):
-        return {"class_": ["operator", "code"]}
+        return {"class_": ["ve-operator", "ve-code"]}
     elif token_type == "DOT_SYMBOL":
-        return {"class_": ["keyword", "code"]}
+        return {"class_": ["ve-keyword", "ve-code"]}
     elif token_type == "COMMA_SYMBOL":
-        return {"class_": ["operator", "code"]}
+        return {"class_": ["ve-operator", "ve-code"]}
     elif token_type.endswith("_SYMBOL"):
-        return {"class_": ["keyword", "code"]}
+        return {"class_": ["ve-keyword", "ve-code"]}
     elif token_type.endswith("WHITESPACE"):
-        return {"class_": ["code"]}
+        return {"class_": ["ve-code"]}
     else:
-        return {"class_": ["code"]}
+        return {"class_": ["ve-code"]}
 
 
 def highlight_sql(sql: str) -> List[Tuple[str, dict]]:
@@ -451,7 +219,7 @@ class BaseExplainWidget(VBox):
             data=escape_svg_data_attributes(self.annotations),
         )
 
-    def add_text(self, text, style="text", bold=False, end=False, **kwargs):
+    def add_text(self, text, style="ve-text", bold=False, end=False, **kwargs):
         raise NotImplementedError()
 
     def add_widget(self, w, end=False):
@@ -484,7 +252,7 @@ class BaseExplainWidget(VBox):
                 to_point.y,
                 self.owner._arrow_width,
                 invert=flipped,
-                class_=["arrow"],
+                class_=["ve-arrow"],
             )
         else:
             to_point = self.from_absolute(
@@ -500,7 +268,7 @@ class BaseExplainWidget(VBox):
                     to_point.y - yoffset,
                     self.owner._arrow_width,
                     invert=flipped,
-                    class_=["arrow"],
+                    class_=["ve-arrow"],
                 )
             else:
                 to_point = self.from_absolute(
@@ -514,7 +282,7 @@ class BaseExplainWidget(VBox):
                     to_point.y,
                     self.owner._arrow_width,
                     invert=flipped,
-                    class_=["arrow"],
+                    class_=["ve-arrow"],
                 )
 
     def _draw_row_count(
@@ -557,7 +325,7 @@ class BaseExplainWidget(VBox):
                     y=from_point.y + yoffset,
                     text=escape_svg_text(est_rows_text),
                     class_=[
-                        "total_rows_text_vflip" if flipped else "total_rows_text_v"
+                        "ve-total_rows_text_vflip" if flipped else "ve-total_rows_text_v"
                     ],
                 )
             )
@@ -568,7 +336,7 @@ class BaseExplainWidget(VBox):
                         y=from_point.y + yoffset,
                         text=escape_svg_text(actual_rows_text),
                         class_=[
-                            "total_rows_text_vflip" if flipped else "total_rows_text_v"
+                            "ve-total_rows_text_vflip" if flipped else "ve-total_rows_text_v"
                         ],
                     )
                 )
@@ -578,7 +346,7 @@ class BaseExplainWidget(VBox):
                         y=from_point.y + yoffset,
                         text="(actual)",
                         class_=[
-                            "total_rows_text_vflip" if flipped else "total_rows_text_v"
+                            "ve-total_rows_text_vflip" if flipped else "ve-total_rows_text_v"
                         ],
                     )
                 )
@@ -588,7 +356,7 @@ class BaseExplainWidget(VBox):
                     x=p.x,
                     y=p.y - from_widget.owner._arrow_width / 2 - 2,
                     text=escape_svg_text(est_rows_text),
-                    class_=["total_rows_text"],
+                    class_=["ve-total_rows_text"],
                 )
             )
             if actual_rows_text:
@@ -597,7 +365,7 @@ class BaseExplainWidget(VBox):
                         x=p.x,
                         y=p.y + from_widget.owner._arrow_width / 2 + 2,
                         text=escape_svg_text(actual_rows_text),
-                        class_=["total_rows_text"],
+                        class_=["ve-total_rows_text"],
                     )
                 )
         return elems
@@ -623,7 +391,7 @@ class BaseExplainWidget(VBox):
                         x=p.x + 10,
                         y=p.y - 10,
                         text="(from select list)",
-                        class_=["text"],
+                        class_=["ve-text"],
                     )
                 )
 
@@ -657,7 +425,7 @@ class JoinWidget(BaseExplainWidget):
             Text(
                 self.title,
                 justify=TextJustification.Center,
-                style="join_access_type_text",
+                style="ve-join_access_type_text",
             )
         )
 
@@ -679,7 +447,7 @@ class JoinWidget(BaseExplainWidget):
             self.top_padding + self._symbol_height // 2,
         )
 
-    def add_inner_text(self, text, style="join_subtext", **kwargs):
+    def add_inner_text(self, text, style="ve-join_subtext", **kwargs):
         self._inner_box.add(
             Text(text, justify=TextJustification.Center, style=style, **kwargs)
         )
@@ -688,7 +456,7 @@ class JoinWidget(BaseExplainWidget):
         self, text, style=None, bold=False, end=False, char_width=5.5, **kwargs
     ):
         if not style:
-            style = "bold_text" if bold else "text"
+            style = "ve-bold_text" if bold else "ve-text"
         w = Text(text, style=style, char_width=char_width, **kwargs)
         self.add(w, end=end)
 
@@ -761,7 +529,7 @@ class JoinWidget(BaseExplainWidget):
                     x=pos.x,
                     y=pos.y - yoffset,
                     text=escape_svg_text(tag),
-                    class_=["join_phase"],
+                    class_=["ve-join_phase"],
                 )
             )
 
@@ -800,7 +568,7 @@ class ResultWidget(BaseExplainWidget):
         self._inner_box = VBox(fixed_height=self._symbol_height)
         self.add(self._inner_box, fill=True)
 
-    def add_inner_text(self, text, style="join_subtext", **kwargs):
+    def add_inner_text(self, text, style="ve-join_subtext", **kwargs):
         pass
 
     def add_text(self, text, style=None, bold=False, end=False, **kwargs):
@@ -812,13 +580,13 @@ class ResultWidget(BaseExplainWidget):
                 x=0,
                 width=self._symbol_width,
                 height=self._symbol_height,
-                class_=["result"],
+                class_=["ve-result"],
             ),
             svg.Rect(
                 x=0,
                 width=self._symbol_width,
                 height=self._symbol_height / 7,
-                class_=["result_head"],
+                class_=["ve-result_head"],
             ),
         ]
         for i in range(6):
@@ -828,7 +596,7 @@ class ResultWidget(BaseExplainWidget):
                     y1=self._symbol_height * (i + 1) / 7,
                     x2=self._symbol_width,
                     y2=self._symbol_height * (i + 1) / 7,
-                    class_=["result"],
+                    class_=["ve-result"],
                 )
             )
 
@@ -840,20 +608,20 @@ class ResultWidget(BaseExplainWidget):
                     y1=0,
                     x2=self._symbol_width / 3,
                     y2=self._symbol_height,
-                    class_=["result"],
+                    class_=["ve-result"],
                 ),
                 svg.Line(
                     x1=self._symbol_width * 2 / 3,
                     y1=0,
                     x2=self._symbol_width * 2 / 3,
                     y2=self._symbol_height,
-                    class_=["result"],
+                    class_=["ve-result"],
                 ),
                 svg.Text(
                     text="result",
                     x=self._symbol_width / 2,
                     y=self._symbol_height / 2 + 5,
-                    class_=["result_text", "text"],
+                    class_=["ve-result_text", "ve-text"],
                 ),
                 super().do_draw(),
             ]
@@ -880,8 +648,8 @@ class ExplainWidget(BaseExplainWidget):
         kwargs.pop("top_anchor_margin", None)
 
         self.title = title
-        self.header_style = style or "box_header"
-        self.body_style = body_style or "box_body"
+        self.header_style = style or "ve-box_header"
+        self.body_style = body_style or "ve-box_body"
         self.box_radius = box_radius
         if icon and not compact:
             self._title_box = HBox(
@@ -904,20 +672,20 @@ class ExplainWidget(BaseExplainWidget):
                 fixed_height=21,
                 spacing=4,
             )
-        title_text = Text(self._title_with_access_type_style(), style="title")
+        title_text = Text(self._title_with_access_type_style(), style="ve-title")
         if self._title_has_multiple_lines():
             title_text._line_height = 16
         self._title_box.add(title_text)
         self._title_box.add(VSeparator(), expand=True)
         self.add(self._title_box, fill=True)
 
-        content_group = VBox(style="box_content")
+        content_group = VBox(style="ve-box_content")
         self.add(content_group)
 
         if heading and not self.compact:
             content_group.add(
                 self.make_subheading(
-                    heading, style="subheading", text_style="subheading_text"
+                    heading, style="ve-subheading", text_style="ve-subheading_text"
                 )
             )
 
@@ -928,7 +696,7 @@ class ExplainWidget(BaseExplainWidget):
         ):
             content_group.add(
                 self.make_subheading(
-                    description, style="description", text_style="description_text"
+                    description, style="ve-description", text_style="ve-description_text"
                 )
             )
 
@@ -955,12 +723,12 @@ class ExplainWidget(BaseExplainWidget):
             text, attributes = title[0]
             attributes = attributes.copy()
             attributes["class_"] = self._append_css_class(
-                attributes.get("class_"), "access_type_text"
+                attributes.get("class_"), "ve-access_type_text"
             )
             title[0] = (text, attributes)
             return title
 
-        return [(self.title, {"class_": "access_type_text"})]
+        return [(self.title, {"class_": "ve-access_type_text"})]
 
     def _append_css_class(self, class_value, class_name: str):
         if not class_value:
@@ -988,7 +756,7 @@ class ExplainWidget(BaseExplainWidget):
         else:
             return 220
 
-    def add_badge(self, text, style="badge", text_style="badge_text", **kwargs):
+    def add_badge(self, text, style="ve-badge", text_style="ve-badge_text", **kwargs):
         self._title_box.add(
             Badge(text, style=style, height=18, text_style=text_style, **kwargs),
             end=True,
@@ -998,7 +766,7 @@ class ExplainWidget(BaseExplainWidget):
         self, text, style=None, bold=False, end=False, char_width=5.5, **kwargs
     ):
         if not style:
-            style = "bold_text" if bold else "text"
+            style = "ve-bold_text" if bold else "ve-text"
         w = Text(text, style=style, char_width=char_width, **kwargs)
         w._fixed_width = self.symbol_width - self.hpadding
         self._box.add(w, end=end)
@@ -1084,7 +852,7 @@ class ExplainWidget(BaseExplainWidget):
                 fill="transparent",
                 stroke="#eeeeee",
                 stroke_width=0.5,
-                class_=["box_header"],
+                class_=["ve-box_header"],
             ),
         ]
         content = super().do_draw()
@@ -1112,20 +880,20 @@ class SubqueryGrid(Grid):
         return svg.G(
             elements=[
                 svg.Rect(
-                    x=0, y=0, width=size.w, height=24, class_=["subquery_heading"]
+                    x=0, y=0, width=size.w, height=24, class_=["ve-subquery_heading"]
                 ),
                 svg.Text(
                     x=8,
                     y=18,
                     text=escape_svg_text(self.heading),
-                    class_=["subquery_text"],
+                    class_=["ve-subquery_text"],
                 ),
                 svg.Rect(
                     x=0,
                     y=0,
                     width=size.w,
                     height=size.h,
-                    class_=["subquery_box"],
+                    class_=["ve-subquery_box"],
                 ),
                 content,
             ],
@@ -1133,7 +901,7 @@ class SubqueryGrid(Grid):
 
 
 def caption(text):
-    return [(text, {"class_": "caption"}), ("\n", {})]
+    return [(text, {"class_": "ve-caption"}), ("\n", {})]
 
 
 def code(text):
@@ -1231,154 +999,6 @@ class Explain:
             )
             node._symbol._pos.x = child_offset.x - parent_anchor.x
 
-    def _make_icons(self):
-        icons = [
-                svg.Symbol(
-                    id="filtericon",
-                    elements=[
-                        svg.Polygon(
-                            points=[
-                                1,
-                                2,
-                                17,
-                                2,
-                                10.5,
-                                7,
-                                10.5,
-                                15,
-                                8.5,
-                                16,
-                                8.5,
-                                8,
-                                1,
-                                2,
-                            ],
-                            stroke_width=1,
-                            stroke="white",
-                            fill="transparent",
-                        )
-                    ],
-                ),
-                svg.Symbol(
-                    id="sorticon",
-                    elements=[
-                        svg.Line(
-                            x1=0,
-                            y1=i * 3.5,
-                            x2=i * 3,
-                            y2=i * 3.5,
-                            stroke_width=2,
-                            stroke="white",
-                        )
-                        for i in range(5)
-                    ],
-                ),
-                svg.Symbol(
-                    id="limiticon",
-                    elements=[
-                        svg.Rect(
-                            x=2,
-                            y=2,
-                            width=12,
-                            height=15,
-                            stroke_width=1,
-                            stroke="white",
-                            fill="transparent",
-                        ),
-                        svg.Line(
-                            x1=15, y1=5, x2=18, y2=5, stroke_width=1, stroke="white"
-                        ),
-                        svg.Line(
-                            x1=18, y1=5, x2=18, y2=15, stroke_width=1, stroke="white"
-                        ),
-                        svg.Line(
-                            x1=15, y1=15, x2=18, y2=15, stroke_width=1, stroke="white"
-                        ),
-                        svg.Line(
-                            x1=8, y1=2, x2=8, y2=17, stroke_width=1, stroke="white"
-                        ),
-                    ]
-                    + [
-                        svg.Line(
-                            x1=2,
-                            y1=2 + i * 3,
-                            x2=14,
-                            y2=2 + i * 3,
-                            stroke="white",
-                            stroke_width=1,
-                        )
-                        for i in range(5)
-                    ],
-                ),
-                svg.Symbol(
-                    id="aggregateicon",
-                    elements=[
-                        svg.Path(
-                            d=[
-                                svg.M(15, 4),
-                                svg.L(15, 2),
-                                svg.L(3, 2),
-                                svg.L(9, 9),
-                                svg.L(3, 16),
-                                svg.L(15, 16),
-                                svg.L(15, 14)
-                            ],
-                            stroke_width=2,
-                            stroke="white",
-                            stroke_linecap="square",
-                            stroke_linejoin="miter",
-                            fill="transparent",
-                        ),
-                    ],
-                ),
-                svg.Symbol(
-                    id="streamicon",
-                    elements=[
-                        svg.Polygon(
-                            points=[
-                                0,
-                                6,
-                                5,
-                                1,
-                                10,
-                                6,
-                                10,
-                                20,
-                                6,
-                                15,
-                                0,
-                                20,
-                            ],
-                            stroke="white",
-                            fill="white",
-                        )
-                    ],
-                ),
-                svg.Symbol(
-                    id="windowicon",
-                    elements=[
-                        svg.Rect(
-                            x=3,
-                            y=1,
-                            width=11,
-                            height=15,
-                            stroke="white",
-                            fill="transparent",
-                        ),
-                        svg.Rect(
-                            x=0,
-                            y=6,
-                            width=16,
-                            height=5,
-                            stroke="white",
-                            fill="white",
-                        ),
-                    ],
-                ),
-        ]
-
-        return svg.Defs(elements=icons) # type: ignore
-
     def _draw_extras(self, size: Size) -> Tuple[list[svg.Element], Size]:
         extra_size = Size(0, 0)
         elems: list[svg.Element] = []
@@ -1388,9 +1008,9 @@ class Explain:
                 left_padding=10,
                 right_padding=10,
                 draw_background=True,
-                style="query_box",
+                style="ve-query_box",
             )
-            w = Text(code(self.query), style="text")
+            w = Text(code(self.query), style="ve-text")
             w._fixed_width = 800
             frame.set_content(w)
             frame.set_pos(Point(0, size.h + 60))
@@ -1404,8 +1024,6 @@ class Explain:
 
     def render_svg(self) -> svg.SVG:
         elements: list[svg.Element] = [svg.Style(text=self.options.css or k_svg_style)]
-        defs = self._make_icons()
-        elements.append(defs)
         assert self.query_plan._container
         self.query_plan._container.layout()
 
@@ -1425,6 +1043,9 @@ class Explain:
         elements.extend(extra_elems)
         return svg.SVG(
             id="mysqlVisualExplain",
+            class_=["ve-root", "ve-dark"]
+            if self.options.css == k_svg_dark_style
+            else ["ve-root"],
             width=total_width,
             height=total_height,
             elements=elements,
@@ -1596,7 +1217,7 @@ class node:
                     vspacing=80 if not self._symbol.compact else 60,
                     hspacing=40 if not self._symbol.compact else 20,
                     heading=self.heading,
-                    style="box_nested_content",
+                    style="ve-box_nested_content",
                 )
             else:
                 self._container = Grid(
@@ -1604,7 +1225,7 @@ class node:
                     num_rows=2,
                     vspacing=80 if not self._symbol.compact else 60,
                     hspacing=40 if not self._symbol.compact else 20,
-                    style="box_nested_content",
+                    style="ve-box_nested_content",
                 )
             self._container.user_data = self
 
@@ -1655,7 +1276,7 @@ class node:
                     vspacing=80 if not self._symbol.compact else 60,
                     hspacing=40 if not self._symbol.compact else 20,
                     heading=self.heading,
-                    style="box_nested_content",
+                    style="ve-box_nested_content",
                 )
                 self._container.put(row=0, column=0, w=self._symbol)
 
@@ -1823,26 +1444,26 @@ class node:
                     text = Text(
                         caption("Total Cost Estimate")
                         + [format_cost(self.estimated_total_cost)],
-                        style="bold_text",
+                        style="ve-bold_text",
                     )
                     grid.put(0, 0, text, fill=True)
                     if self.estimated_first_row_cost is not None:
                         text = Text(
                             caption("First Row Cost")
                             + [format_cost(self.estimated_first_row_cost)],
-                            style="text",
+                            style="ve-text",
                         )
                         grid.put(0, 1, text, fill=True)
                     frame = Frame(
                         draw_background=True,
-                        style="cost_box",
+                        style="ve-cost_box",
                     )
                     frame.set_content(grid)
                     self._symbol.add_widget(frame)
                 else:
                     self._symbol.add_text(
                         f"Cost Est.: {format_cost(self.estimated_total_cost)}",
-                        style="text",
+                        style="ve-text",
                     )
 
     def _add_cost_actual(self):
@@ -1859,7 +1480,7 @@ class node:
                         elems.append(
                             Text(
                                 caption("Loops") + [f"{self.actual_loops}"],
-                                style="text",
+                                style="ve-text",
                             )
                         )
                     if self.actual_first_row_ms is not None:
@@ -1867,7 +1488,7 @@ class node:
                             Text(
                                 caption("First Row")
                                 + [f"{self.actual_first_row_ms:.2f} ms"],
-                                style="text",
+                                style="ve-text",
                             )
                         )
                     if self.actual_last_row_ms is not None:
@@ -1875,11 +1496,11 @@ class node:
                             Text(
                                 caption("Last Row")
                                 + [f"{self.actual_last_row_ms:.2f} ms"],
-                                style="text",
+                                style="ve-text",
                             )
                         )
 
-                    self._symbol.add_text(caption("Actual Cost"), style="text")
+                    self._symbol.add_text(caption("Actual Cost"), style="ve-text")
                     grid = Grid(
                         num_rows=1,
                         num_columns=len(elems),
@@ -1894,13 +1515,13 @@ class node:
                     for c, elem in enumerate(elems):
                         grid.put(0, c, elem, fill=True)
 
-                    frame = Frame(draw_background=True, style="cost_box")
+                    frame = Frame(draw_background=True, style="ve-cost_box")
                     frame.set_content(grid)
                     self._symbol.add_widget(frame)
                 else:
                     self._symbol.add_text(
                         f"Actual Cost: {format_cost(self.estimated_total_cost)}",
-                        style="text",
+                        style="ve-text",
                     )
 
     def _dump(self, indent=0):
@@ -1924,7 +1545,7 @@ class node:
     def __str__(self) -> str:
         return f"'{self.operation}'"
 
-    _style = "generic"
+    _style = "ve-generic"
 
     @property
     def _caption(self) -> str:
@@ -1970,7 +1591,7 @@ class source(node):
 
     @property
     def _style(self):
-        return self.access_type
+        return f"ve-{self.access_type}"
 
     def _source_title(self, compact: bool):
         title = [(self._caption, {})]
@@ -1983,7 +1604,7 @@ class source(node):
                 table_name = f"{self.schema_name}.{self.table_name}{alias}"
             else:
                 table_name = f"{self.table_name}{alias}"
-            title.append(("\n" + table_name, {"class_": "source_table_name"}))
+            title.append(("\n" + table_name, {"class_": "ve-source_table_name"}))
         if self.index_name:
             title.append(("\n" + self.index_name, {}))
 
@@ -2009,7 +1630,7 @@ class source(node):
 
         if self.secondary_engine:
             assert isinstance(widget, ExplainWidget)
-            widget.add_badge(self.secondary_engine, style="engine_badge")
+            widget.add_badge(self.secondary_engine, style="ve-engine_badge")
             widget.add_text(caption("Secondary Engine") + [self.secondary_engine])
         if hasattr(self, "used_columns") and not widget.compact:
             widget.add_text(
@@ -2034,7 +1655,7 @@ class update(node):
 
     @property
     def _style(self) -> str:
-        return self.access_type or self._owner.query_type
+        return f"ve-{self.access_type or self._owner.query_type}"
 
     def _make_symbol(self, **kwargs) -> BaseExplainWidget:
         w = ExplainWidget(
@@ -2042,7 +1663,7 @@ class update(node):
             self._caption,
             description=self.operation,
             style=self._style,
-            body_style="update_body",
+            body_style="ve-update_body",
             compact=not self._owner.options.detailed,
             **kwargs,
         )
@@ -2062,7 +1683,7 @@ class operation(node):
 
     @property
     def _style(self):
-        return f"{self.access_type}"
+        return f"ve-{self.access_type}"
 
     def _make_symbol(self, **kwargs) -> BaseExplainWidget:
         widget = ExplainWidget(
@@ -2086,7 +1707,7 @@ class Index(source):
     @property
     def _style(self) -> str:
         assert self.index_access_type, "Index:missing index_access_type"
-        return f"index_{self.index_access_type}"
+        return f"ve-index_{self.index_access_type}"
 
     @property
     def _caption(self) -> str:
@@ -2101,8 +1722,8 @@ class Table(source):
     @property
     def _style(self):
         if self.secondary_engine:
-            return "table_secondary"
-        return "table"
+            return "ve-table_secondary"
+        return "ve-table"
 
     @property
     def _caption(self) -> str:
@@ -2118,7 +1739,7 @@ class Join(node):
 
     @property
     def _style(self):
-        return f"{self.join_algorithm}"
+        return f"ve-{self.join_algorithm}"
 
     def _make_symbol(self, **kwargs) -> BaseExplainWidget:
         assert self.join_type
@@ -2217,7 +1838,7 @@ class Limit(operation):
                 grid.put(
                     0,
                     0,
-                    Text(caption("Offset") + [str(self.limit_offset)], style="text"),
+                    Text(caption("Offset") + [str(self.limit_offset)], style="ve-text"),
                     fill=True,
                 )
                 c = 1
@@ -2225,7 +1846,7 @@ class Limit(operation):
                 grid.put(
                     0,
                     c,
-                    Text(caption("Limit") + [str(self.limit)], style="text"),
+                    Text(caption("Limit") + [str(self.limit)], style="ve-text"),
                     fill=True,
                 )
             w.add_widget(grid)
@@ -2247,7 +1868,7 @@ class Materialize(node):
         widget = ExplainWidget(
             self,
             self.operation,
-            style="materialize",
+            style="ve-materialize",
             compact=not self._owner.options.detailed,
             top_anchor_margin=(
                 30 if self.subquery and not self._owner.options.top_down else 0
@@ -2366,7 +1987,7 @@ class QueryPlan(node):
 
     @property
     def _style(self) -> str:
-        return "result"
+        return "ve-result"
 
     def _make_symbol(self, **kwargs) -> BaseExplainWidget:
         return ResultWidget(self)

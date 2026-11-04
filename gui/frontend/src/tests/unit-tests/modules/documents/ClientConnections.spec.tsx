@@ -34,6 +34,8 @@ import { fireEvent, render, waitFor } from "@testing-library/preact";
 import { DialogHost } from "../../../../app-logic/DialogHost.js";
 import { DBDataType, DialogResponseClosure, DialogType, IColumnInfo } from "../../../../app-logic/general-types.js";
 import { IDbEditorResultSetData } from "../../../../communication/ProtocolGui.js";
+import { TreeGrid } from "../../../../components/ui/TreeGrid/TreeGrid.js";
+import { Assets } from "../../../../supplement/Assets.js";
 import { ClientConnections } from "../../../../modules/db-editor/ClientConnections.js";
 import { ScriptingLanguageServices } from "../../../../script-execution/ScriptingLanguageServices.js";
 import { requisitions } from "../../../../supplement/Requisitions.js";
@@ -175,7 +177,7 @@ class TestClientConnections extends ClientConnections {
         return this.generateConnectionListColumnDefinitions(columns);
     };
 
-    public testStringFormatter = (cell: CellComponent): string | HTMLElement => {
+    public testStringFormatter = (cell: CellComponent): HTMLElement => {
         // @ts-expect-error, because we are accessing a protected method.
         return this.stringFormatter(cell);
     };
@@ -1662,6 +1664,49 @@ describe("Client connections module tests", (): void => {
         unmount();
     });
 
+    it("renders HTML and entities as literal text in connection cells", async () => {
+        const instance = new TestClientConnections({
+            backend: new ShellInterfaceSqlEditor(),
+            toolbarItems: { navigation: [], execution: [], editor: [], auxiliary: [] },
+        });
+        const columns = instance.testGenerateColumnDefinitions([{
+            title: "PROCESSLIST_INFO",
+            field: "info",
+            dataType: { type: DBDataType.String },
+            inPK: false,
+            autoIncrement: false,
+            nullable: true,
+        }]);
+        const values = ["<b>Hello</b>", '<img src="invalid:" onerror="void 0">',
+            '<svg onload="void 0"></svg>', "&lt;b&gt; &amp;", "", null];
+        const gridRef = createRef<TreeGrid>();
+        const { unmount } = render(<TreeGrid
+            ref={gridRef}
+            columns={columns}
+            tableData={values.map((value, index) => {
+                return { id: index, info: value };
+            })}
+        />);
+
+        await waitFor(() => {
+            expect(gridRef.current?.getRows()).toHaveLength(values.length);
+        });
+
+        gridRef.current!.getRows().forEach((row, index) => {
+            const cell = row.getCell("info");
+            const element = cell.getElement();
+            expect(cell.getValue()).toBe(values[index]);
+            if (values[index] === null) {
+                expect(element.querySelector(".icon")?.getAttribute("style")).toContain(Assets.data.nullIcon);
+            } else {
+                expect(element.textContent).toBe(values[index]);
+            }
+            expect(element.querySelector("b, img, svg")).toBeNull();
+        });
+
+        unmount();
+    });
+
     it("Test ClientConnections stringFormatter function", ({ expect }) => {
         const backend = new ShellInterfaceSqlEditor();
         const props = {
@@ -1672,7 +1717,7 @@ describe("Client connections module tests", (): void => {
         const instance = new TestClientConnections(props);
 
         const result = instance.testStringFormatter(new CellComponentMock());
-        expect(result).toEqual("Animal");
+        expect(result.textContent).toEqual("Animal");
 
         unmount();
     });

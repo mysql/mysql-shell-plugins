@@ -1,5 +1,5 @@
 /*
- * Copyright (c) 2025, Oracle and/or its affiliates.
+ * Copyright (c) 2025, 2026, Oracle and/or its affiliates.
  *
  * This program is free software; you can redistribute it and/or modify
  * it under the terms of the GNU General Public License, version 2.0,
@@ -93,19 +93,18 @@ export class LogBox extends Component<ILogBoxProps, ILogBoxState> {
         if (typeof children === "string") {
             const lines = children.split("\n");
             const processedLines = lines.map((line, index) => {
-                const trimmedLine = line.trim();
-                if (trimmedLine.startsWith("ERROR")) {
-                    return <div key={index} className="log-entry" dangerouslySetInnerHTML={{
-                        __html: line.replace(/^ERROR/, "<span class=\"log-error\">ERROR</span>")
-                    }} />;
-                } else if (trimmedLine.startsWith("WARNING")) {
-                    return <div key={index} className="log-entry" dangerouslySetInnerHTML={{
-                        __html: line.replace(/^WARNING/, "<span class=\"log-warning\">WARNING</span>")
-                    }} />;
-                } else if (trimmedLine.startsWith("NOTE")) {
-                    return <div key={index} className="log-entry" dangerouslySetInnerHTML={{
-                        __html: line.replace(/^NOTE/, "<span class=\"log-note\">NOTE</span>")
-                    }} />;
+                const trimmedLine = line.trimStart();
+                const level = ["ERROR", "WARNING", "NOTE"].find((level) => {
+                    return trimmedLine.startsWith(level);
+                });
+                if (level) {
+                    return (
+                        <div key={index} className="log-entry">
+                            {line.slice(0, line.length - trimmedLine.length)}
+                            <span className={`log-${level.toLowerCase()}`}>{level}</span>
+                            {trimmedLine.slice(level.length)}
+                        </div>
+                    );
                 }
 
                 return <div key={index} className="log-entry">{line}</div>;

@@ -1,0 +1,154 @@
+/*
+ * Copyright (c) 2025, 2026, Oracle and/or its affiliates.
+ *
+ * This program is free software; you can redistribute it and/or modify
+ * it under the terms of the GNU General Public License, version 2.0,
+ * as published by the Free Software Foundation.
+ *
+ * This program is designed to work with certain software (including
+ * but not limited to OpenSSL) that is licensed under separate terms, as
+ * designated in a particular file or component or in included license
+ * documentation.  The authors of MySQL hereby grant you an additional
+ * permission to link the program and your derivative works with the
+ * separately licensed software that they have either included with
+ * the program or referenced in the documentation.
+ *
+ * This program is distributed in the hope that it will be useful,  but
+ * WITHOUT ANY WARRANTY; without even the implied warranty of
+ * MERCHANTABILITY or FITNESS FOR A PARTICULAR PURPOSE.  See
+ * the GNU General Public License, version 2.0, for more details.
+ *
+ * You should have received a copy of the GNU General Public License
+ * along with this program; if not, write to the Free Software Foundation, Inc.,
+ * 51 Franklin St, Fifth Floor, Boston, MA 02110-1301 USA
+ */
+
+svg.ve-root.ve-dark { color-scheme: dark; background-color: #0f172a; }
+svg.ve-root.ve-dark .ve-caption { fill: #8b9bb0; }
+svg.ve-root.ve-dark .ve-title { fill: #f8fafc; }
+svg.ve-root.ve-dark .ve-join_text { fill: #f8fafc; }
+svg.ve-root.ve-dark .ve-join_access_type_text { fill: #f8fafc; }
+svg.ve-root.ve-dark .ve-index_index_lookup_title { fill: #000000; }
+svg.ve-root.ve-dark .ve-index_index_scan_title { fill: #000000; }
+svg.ve-root.ve-dark .ve-index_index_range_scan_title { fill: #000000; }
+svg.ve-root.ve-dark .ve-index_pushed_join_ref_title { fill: #000000; }
+svg.ve-root.ve-dark .ve-index_multi_range_read_title { fill: #000000; }
+svg.ve-root.ve-dark .ve-index_index_skip_scan_title { fill: #000000; }
+svg.ve-root.ve-dark .ve-index_group_index_skip_scan_title { fill: #000000; }
+svg.ve-root.ve-dark .ve-index_dynamic_index_range_scan_title { fill: #000000; }
+svg.ve-root.ve-dark .ve-text { fill: #d6deea; }
+svg.ve-root.ve-dark .ve-subtext { fill: #d6deea; }
+svg.ve-root.ve-dark .ve-code_text { fill: #d6deea; }
+svg.ve-root.ve-dark .ve-bold_text { fill: #d6deea; }
+svg.ve-root.ve-dark .ve-join_subtext { fill: #d6deea; }
+svg.ve-root.ve-dark .ve-bold_join_subtext { fill: #d6deea; }
+svg.ve-root.ve-dark .ve-subheading { stroke: #334155; fill: #1f2937; }
+svg.ve-root.ve-dark .ve-subheading_text { fill: #d6deea; }
+svg.ve-root.ve-dark .ve-description { stroke: #334155; fill: #172033; }
+svg.ve-root.ve-dark .ve-description_text { fill: #d6deea; }
+svg.ve-root.ve-dark .ve-box_body { fill: #172033; stroke: #475569; }
+svg.ve-root.ve-dark .ve-box_header { stroke: #0b122030; }
+svg.ve-root.ve-dark .ve-query_box { fill: #0f172a; }
+svg.ve-root.ve-dark .ve-cost_box { stroke: #334155; fill: #0f172a; }
+svg.ve-root.ve-dark .ve-subquery_heading { fill: #263244; stroke: #334155; }
+svg.ve-root.ve-dark .ve-subquery_text { fill: #d6deea; }
+svg.ve-root.ve-dark .ve-subquery_box { stroke: #64748b; }
+svg.ve-root.ve-dark .ve-total_rows_text { fill: #94a3b8; }
+svg.ve-root.ve-dark .ve-total_rows_text_v { fill: #94a3b8; }
+svg.ve-root.ve-dark .ve-total_rows_text_vflip { fill: #94a3b8; }
+svg.ve-root.ve-dark .ve-join_phase { fill: #94a3b8; }
+svg.ve-root.ve-dark .ve-total_rows_text { stroke: #0f172a; }
+svg.ve-root.ve-dark .ve-total_rows_text_v { stroke: #0f172a; }
+svg.ve-root.ve-dark .ve-total_rows_text_vflip { stroke: #0f172a; }
+svg.ve-root.ve-dark .ve-join_phase { stroke: #0f172a; }
+svg.ve-root.ve-dark .ve-identifier { fill: #cbd5e1; }
+svg.ve-root.ve-dark .ve-comment { fill: #7f8ea3; }
+svg.ve-root.ve-dark .ve-string { fill: #f0b47d; }
+svg.ve-root.ve-dark .ve-number { fill: #75d6d0; }
+svg.ve-root.ve-dark .ve-keyword { fill: #8ab4ff; }
+svg.ve-root.ve-dark .ve-operator { fill: #e8c77b; }
+svg.ve-root.ve-dark .ve-index_index_lookup { fill: #3f8f5f; stroke: #74c69d; }
+svg.ve-root.ve-dark .ve-index_index_scan { fill: #d68a4a; stroke: #8f532b; }
+svg.ve-root.ve-dark .ve-index_index_range_scan { fill: #d8b85c; stroke: #826d22; }
+svg.ve-root.ve-dark .ve-index_pushed_join_ref { fill: #cfae61; stroke: #31826f; }
+svg.ve-root.ve-dark .ve-index_multi_range_read { fill: #c1b64c; stroke: #776b20; }
+svg.ve-root.ve-dark .ve-index_index_skip_scan { fill: #d68a4a; stroke: #8f532b; }
+svg.ve-root.ve-dark .ve-index_group_index_skip_scan { fill: #d68a4a; stroke: #8f532b; }
+svg.ve-root.ve-dark .ve-index_dynamic_index_range_scan { fill: #c1b64c; stroke: #776b20; }
+svg.ve-root.ve-dark .ve-index_text { fill: #000000; }
+svg.ve-root.ve-dark .ve-index_subtext { fill: #000000; }
+svg.ve-root.ve-dark .ve-source_text { fill: #f1f5f9; }
+svg.ve-root.ve-dark .ve-source_subtext { fill: #f1f5f9; }
+svg.ve-root.ve-dark .ve-source_subtext2 { fill: #f1f5f9; }
+svg.ve-root.ve-dark .ve-rows_fetched_before_execution_text { fill: #f1f5f9; }
+svg.ve-root.ve-dark .ve-source { stroke: #94a3b8; fill: #334155; }
+svg.ve-root.ve-dark .ve-materialize_information_schema { stroke: #5ea1bf; fill: #315d72; }
+svg.ve-root.ve-dark .ve-rows_fetched_before_execution { stroke: #6b9abc; fill: #315d72; }
+svg.ve-root.ve-dark .ve-zero_rows { stroke: #9ca3af; fill: #4b5563; }
+svg.ve-root.ve-dark .ve-nested_loop { fill: #8a4770; }
+svg.ve-root.ve-dark .ve-nested_loop_text { fill: #f8fafc; }
+svg.ve-root.ve-dark .ve-hash_text { fill: #f8fafc; }
+svg.ve-root.ve-dark .ve-batch_key_access_text { fill: #f8fafc; }
+svg.ve-root.ve-dark .ve-hash { fill: #356a70; }
+svg.ve-root.ve-dark .ve-batch_key_access { fill: #3a6f78; }
+svg.ve-root.ve-dark .ve-filter {
+    stroke: #b8a64e;
+    fill: #4d4828;
+}
+svg.ve-root.ve-dark .ve-sort {
+    stroke: #b8a64e;
+    fill: #4d4828;
+}
+svg.ve-root.ve-dark .ve-limit {
+    stroke: #b8a64e;
+    fill: #4d4828;
+}
+svg.ve-root.ve-dark .ve-window {
+    stroke: #b8a64e;
+    fill: #4d4828;
+}
+svg.ve-root.ve-dark .ve-aggregate {
+    stroke: #b8a64e;
+    fill: #4d4828;
+}
+svg.ve-root.ve-dark .ve-append {
+    stroke: #b8a64e;
+    fill: #4d4828;
+}
+svg.ve-root.ve-dark .ve-temp_table_aggregate {
+    stroke: #b8a64e;
+    fill: #4d4828;
+}
+svg.ve-root.ve-dark .ve-stream {
+    stroke: #b8a64e;
+    fill: #4d4828;
+}
+svg.ve-root.ve-dark .ve-remove_duplicates_from_groups {
+    stroke: #b8a64e;
+    fill: #4d4828;
+}
+svg.ve-root.ve-dark .ve-temp_table_aggregate_text { fill: #f1f5f9; }
+svg.ve-root.ve-dark .ve-remove_duplicates_from_groups_text { fill: #f1f5f9; }
+svg.ve-root.ve-dark .ve-operation_text { fill: #f1f5f9; }
+svg.ve-root.ve-dark .ve-operation_subtext { fill: #f1f5f9; }
+svg.ve-root.ve-dark .ve-operation_subtext2 { fill: #f1f5f9; }
+svg.ve-root.ve-dark .ve-materialize { stroke: #b087d7; fill: #604d82; }
+svg.ve-root.ve-dark .ve-materialize_text { fill: #f1f5f9; }
+svg.ve-root.ve-dark .ve-materialize_subtext { fill: #f1f5f9; }
+svg.ve-root.ve-dark .ve-update { stroke: #7aa2ff; fill: #415ea8; }
+svg.ve-root.ve-dark .ve-insert { stroke: #7aa2ff; fill: #415ea8; }
+svg.ve-root.ve-dark .ve-insert_values { stroke: #7aa2ff; fill: #415ea8; }
+svg.ve-root.ve-dark .ve-replace_values { stroke: #70c17c; fill: #437849; }
+svg.ve-root.ve-dark .ve-delete_rows { stroke: #dc7373; fill: #8e3f3f; }
+svg.ve-root.ve-dark .ve-update_body { fill: #172033; stroke: #475569; }
+svg.ve-root.ve-dark .ve-update_text { fill: #f1f5f9; }
+svg.ve-root.ve-dark .ve-badge { fill: #475569; }
+svg.ve-root.ve-dark .ve-engine_badge { fill: #326a80; }
+svg.ve-root.ve-dark .ve-table { stroke: #dc7373; fill: #744149; }
+svg.ve-root.ve-dark .ve-table_secondary { stroke: #72c7cf; fill: #346f75; }
+svg.ve-root.ve-dark .ve-table_frame { stroke: #64748b; }
+svg.ve-root.ve-dark .ve-subquery_frame { stroke: #64748b; }
+svg.ve-root.ve-dark .ve-result { stroke: #64748b30; fill: #475569; }
+svg.ve-root.ve-dark .ve-result_head { stroke: #64748b30; fill: #334155; }
+svg.ve-root.ve-dark .ve-result_text { fill: #f1f5f9; }
+svg.ve-root.ve-dark .ve-arrow { fill: #7f8ea3; }

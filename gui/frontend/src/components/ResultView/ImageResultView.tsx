@@ -24,10 +24,13 @@
  */
 
 import "./ResultView.css";
+import "../../../../../util_plugin/visual/explain.css";
+import "../../../../../util_plugin/visual/explain-dark.css";
 
 import { ComponentChild, createRef } from "preact";
 
 import { IImageResultData, IResultSet } from "../../script-execution/index.js";
+import { createVisualExplainSvg } from "./VisualExplainSvg.js";
 import { ComponentBase, IComponentProperties } from "../ui/Component/ComponentBase.js";
 import { Container, Orientation } from "../ui/Container/Container.js";
 
@@ -77,7 +80,8 @@ interface ICostHeatmapResult {
 interface IInlineSvgCache {
     data: string;
     mimeType: string;
-    svgText?: string;
+    svg?: SVGSVGElement;
+    darkMode?: boolean;
 }
 
 const minimapMargin = 12;
@@ -115,6 +119,8 @@ export class ImageResultView extends ComponentBase<IImageResultViewProperties, I
 
     private inlineSvgCache?: IInlineSvgCache;
 
+    private displayedSvg?: SVGSVGElement;
+
     private initialScrollKey?: string;
 
     private initialScrollFrame?: number;
@@ -151,6 +157,7 @@ export class ImageResultView extends ComponentBase<IImageResultViewProperties, I
     }
 
     public override componentDidMount(): void {
+        this.updateInlineSvg();
         this.containerRef.current?.addEventListener("scroll", this.handleScroll);
         if (typeof ResizeObserver !== "undefined" && this.containerRef.current) {
             this.resizeObserver = new ResizeObserver(this.updateMinimapGeometry);
@@ -163,6 +170,7 @@ export class ImageResultView extends ComponentBase<IImageResultViewProperties, I
     }
 
     public override componentDidUpdate(previousProps: IImageResultViewProperties): void {
+        this.updateInlineSvg();
         if (previousProps.resultSet.image !== this.props.resultSet.image) {
             this.minimapPinned = false;
             this.initialScrollKey = undefined;
@@ -187,7 +195,7 @@ export class ImageResultView extends ComponentBase<IImageResultViewProperties, I
         const image = resultSet.image;
         const { minimapGeometry } = this.state;
         const source = image ? this.getImageSource(image) : undefined;
-        const inlineSvgText = image ? this.getInlineSvgText(image) : undefined;
+        const inlineSvg = image ? this.getInlineSvg(image) : undefined;
         const imageStyle = image ? this.getImageStyle() : undefined;
         const minimapSource = source && image ? this.getMinimapSource(image, source) : undefined;
         const minimap = minimapSource && source && image && image.showMinimap !== false && minimapGeometry?.visible
@@ -211,7 +219,7 @@ export class ImageResultView extends ComponentBase<IImageResultViewProperties, I
                 onMouseDown={this.handleViewportMouseDown}
                 {...this.unhandledProperties}
             >
-                {inlineSvgText
+                {inlineSvg
                     ? <div
                         ref={this.setImageRef}
                         className="imageResultViewImage imageResultViewSvg"
@@ -219,52 +227,53 @@ export class ImageResultView extends ComponentBase<IImageResultViewProperties, I
                         aria-label={image?.caption ?? resultSet.caption ?? "Visual explain plan"}
                         style={imageStyle}
                         onLoad={this.handleImageLoad}
-                        dangerouslySetInnerHTML={{ __html: inlineSvgText }}
                     />
                     : source
-                    ? <img
-                        ref={this.setImageRef}
-                        className="imageResultViewImage"
-                        src={source}
-                        alt={image?.caption ?? resultSet.caption ?? "Visual explain plan"}
-                        style={imageStyle}
-                        onLoad={this.handleImageLoad}
-                    />
-                    : <div className="imageResultViewEmpty">No visual explain image generated.</div>}
+                        ? <img
+                            ref={this.setImageRef}
+                            className="imageResultViewImage"
+                            src={source}
+                            alt={image?.caption ?? resultSet.caption ?? "Visual explain plan"}
+                            style={imageStyle}
+                            onLoad={this.handleImageLoad}
+                        />
+                        : <div className="imageResultViewEmpty">No visual explain image generated.</div>}
                 {minimap}
             </Container>
         );
     }
 
-    private getInlineSvgText = (image: IImageResultData): string | undefined => {
+    private getInlineSvg = (image: IImageResultData): SVGSVGElement | undefined => {
         if (this.inlineSvgCache
             && this.inlineSvgCache.data === image.data
-            && this.inlineSvgCache.mimeType === image.mimeType) {
-            return this.inlineSvgCache.svgText;
+            && this.inlineSvgCache.mimeType === image.mimeType
+            && this.inlineSvgCache.darkMode === image.visualExplainOptions?.darkMode) {
+            return this.inlineSvgCache.svg;
         }
 
-        const svgText = this.createInlineSvgText(image);
+        const svg = this.createInlineSvg(image);
         this.inlineSvgCache = {
             data: image.data,
             mimeType: image.mimeType,
-            svgText,
+            svg,
+            darkMode: image.visualExplainOptions?.darkMode,
         };
 
-        return svgText;
+        return svg;
     };
 
-    private createInlineSvgText = (image: IImageResultData): string | undefined => {
+    private createInlineSvg = (image: IImageResultData): SVGSVGElement | undefined => {
         const svgText = this.getSvgText(image);
         if (!svgText || typeof DOMParser === "undefined" || typeof XMLSerializer === "undefined") {
             return undefined;
         }
 
-        const svgDocument = new DOMParser().parseFromString(svgText, "image/svg+xml");
-        if (svgDocument.querySelector("parsererror")) {
+        const svg = createVisualExplainSvg(svgText, image.visualExplainOptions?.darkMode);
+        if (!svg) {
             return undefined;
         }
 
-        const annotatedNodes = Array.from(svgDocument.querySelectorAll<SVGGElement>("[data-estimated_total_cost]"));
+        const annotatedNodes = Array.from(svg.querySelectorAll<SVGGElement>("[data-estimated_total_cost]"));
         if (annotatedNodes.length === 0) {
             return undefined;
         }
@@ -283,7 +292,20 @@ export class ImageResultView extends ComponentBase<IImageResultViewProperties, I
             });
         });
 
-        return new XMLSerializer().serializeToString(svgDocument.documentElement);
+        return svg;
+    };
+
+    private updateInlineSvg = (): void => {
+        const image = this.props.resultSet.image;
+        const svg = image ? this.getInlineSvg(image) : undefined;
+        if (svg && this.imageElement instanceof HTMLDivElement &&
+            (svg !== this.displayedSvg || !this.imageElement.firstElementChild)) {
+            this.imageElement.replaceChildren(svg.cloneNode(true));
+            this.displayedSvg = svg;
+            this.handleImageLoad();
+        } else if (!svg) {
+            this.displayedSvg = undefined;
+        }
     };
 
     private getAnnotationTooltip = (node: Element): string => {
@@ -307,7 +329,7 @@ export class ImageResultView extends ComponentBase<IImageResultViewProperties, I
             return `${operation}\n\n${detailLines.join("\n")}`;
         }
 
-        return operation || detailLines.join("\n");
+        return operation !== null && operation.length > 0 ? operation : detailLines.join("\n");
     };
 
     private orderAnnotationTooltipNames = (names: string[]): string[] => {
@@ -426,7 +448,7 @@ export class ImageResultView extends ComponentBase<IImageResultViewProperties, I
     private getSvgText = (image: IImageResultData): string | undefined => {
         const fallbackMimeType = image.mimeType.toLowerCase();
         if (!image.data.startsWith("data:")) {
-            return fallbackMimeType.includes("svg") ? image.data : undefined;
+            return fallbackMimeType === "image/svg+xml" ? image.data : undefined;
         }
 
         const commaIndex = image.data.indexOf(",");
@@ -437,7 +459,7 @@ export class ImageResultView extends ComponentBase<IImageResultViewProperties, I
         const header = image.data.slice(5, commaIndex).toLowerCase();
         const payload = image.data.slice(commaIndex + 1);
         const mimeType = header.split(";")[0] || fallbackMimeType;
-        if (!mimeType.includes("svg")) {
+        if (mimeType !== "image/svg+xml") {
             return undefined;
         }
 
@@ -509,11 +531,11 @@ export class ImageResultView extends ComponentBase<IImageResultViewProperties, I
         const fraction = position - index;
 
         if (index >= costHeatmapColors.length - 1) {
-            return costHeatmapColors[costHeatmapColors.length - 1]!;
+            return costHeatmapColors[costHeatmapColors.length - 1];
         }
 
-        const start = this.hexToRgb(costHeatmapColors[index]!);
-        const end = this.hexToRgb(costHeatmapColors[index + 1]!);
+        const start = this.hexToRgb(costHeatmapColors[index]);
+        const end = this.hexToRgb(costHeatmapColors[index + 1]);
 
         return this.rgbToHex([
             Math.round(start[0] + (end[0] - start[0]) * fraction),
@@ -526,7 +548,7 @@ export class ImageResultView extends ComponentBase<IImageResultViewProperties, I
         const strokeColor = this.darkenCostHeatmapColor(color);
         const shapes = Array.from(node.querySelectorAll<SVGElement>("rect,path,circle,ellipse,polygon,polyline,line"));
         shapes.forEach((shape) => {
-            if (shape.closest("[data-estimated_total_cost]") !== node) {
+            if (shape.closest("[data-estimated_total_cost]") !== node || shape.closest(".ve-explain_icon")) {
                 return;
             }
 
@@ -785,8 +807,8 @@ export class ImageResultView extends ComponentBase<IImageResultViewProperties, I
         const viewBox = svg.getAttribute("viewBox")?.trim().split(/\s+/).map(Number);
         if (viewBox?.length === 4) {
             return {
-                width: Number.isFinite(viewBox[2]!) ? viewBox[2]! : 0,
-                height: Number.isFinite(viewBox[3]!) ? viewBox[3]! : 0,
+                width: Number.isFinite(viewBox[2]) ? viewBox[2] : 0,
+                height: Number.isFinite(viewBox[3]) ? viewBox[3] : 0,
             };
         }
 
