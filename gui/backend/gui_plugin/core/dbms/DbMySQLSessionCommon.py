@@ -22,6 +22,7 @@
 # 51 Franklin St, Fifth Floor, Boston, MA 02110-1301 USA
 
 import enum
+import re
 
 
 def is_secure_mysql_transport(connection_options: dict) -> bool:
@@ -42,6 +43,39 @@ def is_secure_mysql_transport(connection_options: dict) -> bool:
 def is_mariadb(version: str, version_comment: str = "") -> bool:
     """Returns whether the given server version details belong to a MariaDB server."""
     return "mariadb" in f"{version} {version_comment}".lower()
+
+
+_MARIADB_ESCAPES = {"0": "\0", "n": "\n", "r": "\r"}
+
+
+def normalize_mariadb_default(default: str | None, version: str) -> str | None:
+    """
+    Converts a MariaDB `information_schema.COLUMNS.COLUMN_DEFAULT` value to what MySQL reports for the same column.
+
+    Starting with 10.2.7 MariaDB returns the default as SQL expression: strings are quoted, a NULL default is the text
+    NULL and the current timestamp is written as function call. Used as they are, these would be taken for the actual
+    values (e.g. the text "NULL" would be stored instead of an SQL NULL).
+    """
+    match = re.match(r"(\d+)\.(\d+)\.(\d+)", version)
+    if default is None or match is None or tuple(map(int, match.groups())) < (10, 2, 7):
+        return default
+
+    if default == "NULL":
+        return None
+
+    if re.fullmatch(r"'(?:[^'\\]|''|\\.)*'", default, re.DOTALL):
+        return re.sub(
+            r"''|\\(.)",
+            lambda m: "'" if m.group(1) is None else _MARIADB_ESCAPES.get(m.group(1), m.group(1)),
+            default[1:-1],
+            flags=re.DOTALL,
+        )
+
+    match = re.fullmatch(r"current_timestamp\((\d*)\)", default, re.IGNORECASE)
+    if match:
+        return f"CURRENT_TIMESTAMP({match.group(1)})" if match.group(1) else "CURRENT_TIMESTAMP"
+
+    return default
 
 
 class MySQLData(enum.Enum):

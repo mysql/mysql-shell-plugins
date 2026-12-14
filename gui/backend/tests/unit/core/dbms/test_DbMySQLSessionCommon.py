@@ -23,7 +23,7 @@
 
 import pytest
 
-from gui_plugin.core.dbms.DbMySQLSessionCommon import is_mariadb
+from gui_plugin.core.dbms.DbMySQLSessionCommon import is_mariadb, normalize_mariadb_default
 
 
 @pytest.mark.parametrize(
@@ -38,3 +38,33 @@ from gui_plugin.core.dbms.DbMySQLSessionCommon import is_mariadb
 )
 def test_is_mariadb(version, comment, expected):
     assert is_mariadb(version, comment) is expected
+
+
+@pytest.mark.parametrize(
+    "default, expected",
+    [
+        (None, None),
+        ("NULL", None),
+        ("'NULL'", "NULL"),
+        ("''", ""),
+        ("'it''s'", "it's"),
+        (r"'a\\b'", r"a\b"),
+        (r"'a\\nb'", r"a\nb"),
+        (r"'x\ny'", "x\ny"),
+        ("5", "5"),
+        ("-3", "-3"),
+        ("b'101'", "b'101'"),
+        ("current_timestamp()", "CURRENT_TIMESTAMP"),
+        ("current_timestamp(6)", "CURRENT_TIMESTAMP(6)"),
+        ("concat('a','b')", "concat('a','b')"),
+        ("'a' = 'b'", "'a' = 'b'"),
+    ],
+)
+def test_normalize_mariadb_default(default, expected):
+    assert normalize_mariadb_default(default, "10.11.20-MariaDB") == expected
+
+
+def test_normalize_mariadb_default_keeps_old_format():
+    # Before 10.2.7 MariaDB returned plain values, like MySQL does.
+    assert normalize_mariadb_default("NULL", "10.1.48-MariaDB") == "NULL"
+    assert normalize_mariadb_default("'x'", "5.5.68-MariaDB") == "'x'"

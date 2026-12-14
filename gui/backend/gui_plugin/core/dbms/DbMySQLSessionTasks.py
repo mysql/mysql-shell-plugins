@@ -30,6 +30,17 @@ from gui_plugin.core.dbms.DbSessionTasks import BaseObjectTask, DbQueryTask, DbT
 from gui_plugin.core.Error import MSGException
 
 
+def get_column_default(session, row):
+    """Returns the default value of a column, in the form used by MySQL."""
+    default = row.get_field("default")
+    version = session.data.get(common.MySQLData.VERSION_INFO) or ""
+    version_comment = session.data.get(common.MySQLData.VERSION_COMMENT) or ""
+    if common.is_mariadb(version, version_comment):
+        return common.normalize_mariadb_default(default, version)
+
+    return default
+
+
 class MySQLOneFieldTask(DbQueryTask):
     def process_result(self):
         data = None
@@ -210,10 +221,9 @@ class MySQLColumnObjectTask(BaseObjectTask):
         #       we would get an SQL error because the value of the column can not be NULL,
         #       and the default value is just NULL. To avoid this situation, the `default` key
         #       is omitted from the result and is treated as if the DEFAULT value had never been defined.
-        if not row.get_field("not_null") or (
-            row.get_field("not_null") and row.get_field("default")
-        ):
-            result["default"] = row.get_field("default")
+        default = get_column_default(self.session, row)
+        if not row.get_field("not_null") or default:
+            result["default"] = default
 
         return result
 
@@ -248,10 +258,9 @@ class MySQLColumnsMetadataTask(DbQueryTask):
         }
 
         # See explanation on MySQLColumnObjectTask class
-        if not row.get_field("not_null") or (
-            row.get_field("not_null") and row.get_field("default")
-        ):
-            result["default"] = row.get_field("default")
+        default = get_column_default(self.session, row)
+        if not row.get_field("not_null") or default:
+            result["default"] = default
 
         return result
 
@@ -319,10 +328,9 @@ class MySQLColumnsListTask(MySQLColumnsMetadataTask):
         }
 
         # See explanation on MySQLColumnObjectTask class
-        if not row.get_field("not_null") or (
-            row.get_field("not_null") and row.get_field("default")
-        ):
-            result["default"] = row.get_field("default")
+        default = get_column_default(self.session, row)
+        if not row.get_field("not_null") or default:
+            result["default"] = default
 
         return result
 
