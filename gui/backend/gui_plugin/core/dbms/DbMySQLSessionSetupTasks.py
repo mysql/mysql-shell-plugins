@@ -22,6 +22,10 @@
 # 51 Franklin St, Fifth Floor, Boston, MA 02110-1301 USA
 
 from asyncio import current_task
+
+import mysqlsh
+from mysqlsh import mysql
+
 import gui_plugin.core.dbms.DbMySQLSessionCommon as common
 from gui_plugin.core.dbms.DbSessionSetupTask import DbSessionSetupTask
 from gui_plugin.core.dbms.DbSessionUtils import DbSessionData
@@ -74,7 +78,13 @@ class ExplainJsonFormatVersionTask(DbSessionSetupTask):
         if int(major) < 8 or int(major) == 8 and int(minor) < 3:
             return
 
-        self.execute("SET SESSION explain_json_format_version=2")
+        try:
+            self.execute("SET SESSION explain_json_format_version=2")
+        except mysqlsh.DBError as e:
+            # The version number alone does not tell if the variable exists: MariaDB reports 10.x or higher but does
+            # not have it. It is only needed for Visual Explain, so it must not make the connection fail.
+            if e.code != mysql.ErrorCode.ER_UNKNOWN_SYSTEM_VARIABLE:
+                raise
 
 
 class HeatWaveCheckTask(DbSessionSetupTask):

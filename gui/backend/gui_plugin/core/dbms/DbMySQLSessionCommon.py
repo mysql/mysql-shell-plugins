@@ -39,6 +39,11 @@ def is_secure_mysql_transport(connection_options: dict) -> bool:
     return bool(connection_options.get("socket")) or host in {"localhost", "127.0.0.1", "::1"}
 
 
+def is_mariadb(version: str, version_comment: str = "") -> bool:
+    """Returns whether the given server version details belong to a MariaDB server."""
+    return "mariadb" in f"{version} {version_comment}".lower()
+
+
 class MySQLData(enum.Enum):
     CONNECTION_ID = 1
     VERSION_INFO = 2

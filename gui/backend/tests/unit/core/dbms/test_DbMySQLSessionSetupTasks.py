@@ -21,6 +21,9 @@
 # along with this program; if not, write to the Free Software Foundation, Inc.,
 # 51 Franklin St, Fifth Floor, Boston, MA 02110-1301 USA
 
+import mysqlsh
+import pytest
+
 import gui_plugin.core.dbms.DbMySQLSessionSetupTasks as Tasks
 import gui_plugin.core.dbms.DbMySQLSession as DbMySQLSession
 import gui_plugin.core.dbms.DbMySQLSessionCommon as common
@@ -142,6 +145,8 @@ class MockDbSession(DbMySQLSession.DbMysqlSession):
             eparams == params
         ), f"Unexpected SQL Parameters Received, expected {eparams}, received {params}"
         self._next_query += 1
+        if isinstance(result, Exception):
+            raise result
         return result
 
 
@@ -220,6 +225,37 @@ class TestExplainJsonFormatVersionTask:
             ],
         )
         session.reconnect()
+
+    @staticmethod
+    def _connect(version, error):
+        options = {"scheme": "mysql"}
+        data = {common.MySQLData.VERSION_INFO: version}
+        return MockDbSession(
+            Tasks.ExplainJsonFormatVersionTask,
+            True,
+            options,
+            options.copy(),
+            data,
+            known_data=data,
+            expected_queries=[
+                (("SET SESSION explain_json_format_version=2", None), error)
+            ],
+        )
+
+    @pytest.mark.parametrize(
+        "version", ["10.3.39-MariaDB-1:10.3.39+maria~ubu2004", "11.8.10-MariaDB"]
+    )
+    def test_connection_unknown_variable(self, version):
+        error = mysqlsh.DBError(
+            1193, "Unknown system variable 'explain_json_format_version'", "HY000"
+        )
+        self._connect(version, error).reconnect()
+
+    def test_connection_other_errors_are_reported(self):
+        error = mysqlsh.DBError(2013, "Lost connection to MySQL server during query", "HY000")
+        with pytest.raises(mysqlsh.DBError) as info:
+            self._connect("8.4.6", error)
+        assert info.value is error
 
 
 class TestHeatWaveCheckTask:

@@ -60,6 +60,10 @@ class MySQLVisualExplainTask(DbTask):
         plan = self.options.get("plan", None)
         if plan is None:
             version = self.session.data[common.MySQLData.VERSION_INFO]
+            version_comment = self.session.data.get(common.MySQLData.VERSION_COMMENT) or ""
+            if common.is_mariadb(version, version_comment):
+                raise RuntimeError("Visual Explain is not supported for MariaDB servers.")
+
             major, minor, _ = version.split(".", 2)
             if int(major) < 8 or int(major) == 8 and int(minor) < 3:
                 raise RuntimeError("This feature requires a MySQL server version 8.3 or newer.")
